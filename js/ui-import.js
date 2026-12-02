@@ -213,7 +213,7 @@ UFUI.part('ui-import', function (UI, R) {
           c = rgCompile(f.options[k], true, 1); m = new RegExp('^' + c.src + '$', 'i').exec(v);
           if (m) { return rgHtml(c, m); }
         } else if (new RegExp('^' + rgLitEnd(f.options[k]) + '$', 'i').test(v)) {
-          return '<span class="fld f-sel f-ok" data-t="s" data-v="' + k + '" data-o="' + esc(JSON.stringify(f.options)) + '" title="Clique para trocar">' + esc(v) + '</span>';   /* the pasted text, as pasted (not the banco's casing/ending) */
+          return '<span class="fld f-sel f-ok" data-t="s" data-v="' + k + '" data-o="' + esc(JSON.stringify(f.options)) + '" title="Clique para trocar">' + esc(v.toLowerCase() === f.options[k].toLowerCase() ? f.options[k] : v) + '</span>';   /* only the case is taken from the bank (C6p); a different ending (".", ":") stays as pasted */
         }
       }
       return esc(v);
