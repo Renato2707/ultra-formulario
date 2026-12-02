@@ -31,9 +31,15 @@
   function pctPfe(g, days) { var a = days / 7; return pctLabel((Math.log(g) - (0.578 + 0.332 * a - 0.00354 * a * a)) / 0.12); }
   function igDays() { var d = window.UFCalc && UFCalc.getIgRelatada ? UFCalc.getIgRelatada() : null; return (d !== null && d >= 98 && d <= 280) ? d : null; }
   /* trecho " (pNN)" num span não editável logo após a palavra (mm/gramas) que segue o campo */
+  /* ZEN-10: " (p8)" / " e 2 dias" that came with a pasted report (data-paste) stay as pasted while the field still holds the pasted value (data-pv) */
+  function kept(s) {
+    var t = s.previousSibling, f = t && t.nodeType === 3 ? t.previousSibling : null;
+    return s.getAttribute('data-paste') !== null && !!f && H.hasCls(f, 'fld') && String(f.textContent || '') === s.getAttribute('data-pv');
+  }
   function tagOf(f) { var n = f.nextSibling, x = n && n.nodeType === 3 ? n.nextSibling : null; return x && H.hasCls(x, 'uc-pct') ? x : null; }
   function setTag(f, word, txt) {
     var s = tagOf(f), n = f.nextSibling, m;
+    if (s && kept(s)) { s.ucGen = gen; return false; }
     if (txt === null) {
       if (!s) { return false; }
       var p = s.parentNode, prev = s.previousSibling; p.removeChild(s);
@@ -121,14 +127,16 @@
 
   /* ---------- escrita (mesmo comportamento da C2 para edição manual) ---------- */
   function sufOf(f) { var n = f.nextSibling, x = n && n.nodeType === 3 ? n.nextSibling : null; return x && H.hasCls(x, 'uc-suf') ? x : null; }
-  function setSuf(f, txt) {   /* " e N dia(s)" logo depois da palavra "semanas" que segue o campo */
+  function setSuf(f, txt) {   /* " e N dia(s)" logo depois da palavra "semanas" que segue o campo; true = mudou o laudo */
     var s = sufOf(f), n = f.nextSibling, m;
-    if (txt === null) { if (s) { var p = s.parentNode, prev = s.previousSibling; p.removeChild(s); if (prev && prev.nextSibling && prev.nextSibling.nodeType === 3) { prev.nodeValue += prev.nextSibling.nodeValue; p.removeChild(prev.nextSibling); } } return; }
-    if (s) { s.ucGen = gen; if (s.textContent !== txt) { s.textContent = txt; } return; }
-    if (!n || n.nodeType !== 3 || !(m = /^\s*semanas/i.exec(n.nodeValue))) { return; }
+    if (s && kept(s)) { s.ucGen = gen; return false; }
+    if (txt === null) { if (s) { var p = s.parentNode, prev = s.previousSibling; p.removeChild(s); if (prev && prev.nextSibling && prev.nextSibling.nodeType === 3) { prev.nodeValue += prev.nextSibling.nodeValue; p.removeChild(prev.nextSibling); } return true; } return false; }
+    if (s) { s.ucGen = gen; if (s.textContent !== txt) { s.textContent = txt; return true; } return false; }
+    if (!n || n.nodeType !== 3 || !(m = /^\s*semanas/i.exec(n.nodeValue))) { return false; }
     var rest = n.splitText(m[0].length), sp = document.createElement('span');
     sp.ucGen = gen; sp.className = 'uc-suf'; sp.setAttribute('contenteditable', 'false'); sp.textContent = txt;
     rest.parentNode.insertBefore(sp, rest);
+    return true;
   }
   function put(f, val, key, suf) {
     var cur = String(f.textContent || ''), auto = f.getAttribute('data-auto'), changed = false;
@@ -136,15 +144,15 @@
       f.removeAttribute('data-paste');   /* lote: sem as medidas, o valor colado não fica preso */
       if (auto !== null && cur === auto) { f.textContent = f.getAttribute('data-ph') || '___'; changed = true; }
       if (auto !== null) { f.removeAttribute('data-auto'); f.removeAttribute('data-src'); }
-      if (sufOf(f)) { setSuf(f, null); changed = true; }
+      if (sufOf(f) && setSuf(f, null)) { changed = true; }
       return changed;
     }
-    if (auto !== null && cur !== auto && f.getAttribute('data-src') === key) { if (sufOf(f)) { setSuf(f, null); return true; } return false; }
+    if (auto !== null && cur !== auto && f.getAttribute('data-src') === key) { if (sufOf(f)) { return setSuf(f, null); } return false; }
     if (auto === null && H.fldVal(f) !== null && f.getAttribute('data-man') === key) { return false; }
     if (auto === null && f.getAttribute('data-paste') !== null) { f.removeAttribute('data-paste'); if (H.fldVal(f) !== null) { f.setAttribute('data-man', key); return false; } }   /* lote: valor colado = digitado à mão */
     if (cur !== val) { f.textContent = val; changed = true; }
     f.setAttribute('data-auto', val); f.setAttribute('data-src', key);
-    if (suf !== undefined) { var before = sufOf(f) ? sufOf(f).textContent : null; setSuf(f, suf); if (before !== suf) { changed = true; } }
+    if (suf !== undefined && setSuf(f, suf)) { changed = true; }
     return changed;
   }
   function compute(b) {
@@ -176,7 +184,7 @@
       }
       /* trechos órfãos (campo apagado, bloco desfeito): remover */
       var sp = editor.querySelectorAll('.uc-pct, .uc-suf'), q;
-      for (q = sp.length - 1; q >= 0; q--) { if (sp[q].ucGen !== gen) { var pr = sp[q].previousSibling, par = sp[q].parentNode; par.removeChild(sp[q]);
+      for (q = sp.length - 1; q >= 0; q--) { if (sp[q].ucGen !== gen && !kept(sp[q])) { var pr = sp[q].previousSibling, par = sp[q].parentNode; par.removeChild(sp[q]);
         if (pr && pr.nodeType === 3 && pr.nextSibling && pr.nextSibling.nodeType === 3) { pr.nodeValue += pr.nextSibling.nodeValue; par.removeChild(pr.nextSibling); } changed = true; } }
       if (changed) {
         var ev;

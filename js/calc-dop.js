@@ -64,9 +64,12 @@
     f.setAttribute('data-auto', val); f.setAttribute('data-src', key);
     return changed;
   }
+  /* ZEN-10: " (abaixo do p5)" that came with a pasted report (data-paste) stays while the field still holds the pasted value (data-pv) */
+  function kept(s) { var f = s.previousSibling; return s.getAttribute('data-paste') !== null && !!f && H.hasCls(f, 'fld') && String(f.textContent || '') === s.getAttribute('data-pv'); }
   function tagOf(f) { var n = f.nextSibling; return n && H.hasCls(n, 'uc-dop') ? n : null; }
   function setTag(f, txt) {   /* " (abaixo do p5)" logo após o campo da RCP */
     var s = tagOf(f);
+    if (s && kept(s)) { s.ucGen = gen; return false; }
     if (txt === null) { if (s) { s.parentNode.removeChild(s); return true; } return false; }
     if (s) { s.ucGen = gen; if (s.textContent !== txt) { s.textContent = txt; return true; } return false; }
     var sp = document.createElement('span'); sp.className = 'uc-dop'; sp.setAttribute('contenteditable', 'false'); sp.textContent = txt; sp.ucGen = gen;
@@ -100,7 +103,7 @@
       }
       }
       var sp = editor.querySelectorAll('.uc-dop'), q;
-      for (q = sp.length - 1; q >= 0; q--) { if (sp[q].ucGen !== gen) { sp[q].parentNode.removeChild(sp[q]); changed = true; } }
+      for (q = sp.length - 1; q >= 0; q--) { if (sp[q].ucGen !== gen && !kept(sp[q])) { sp[q].parentNode.removeChild(sp[q]); changed = true; } }
       if (changed) {
         var ev;
         try { ev = new Event('input', { bubbles: true }); } catch (e) { ev = document.createEvent('Event'); ev.initEvent('input', true, false); }
