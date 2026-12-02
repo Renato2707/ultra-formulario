@@ -11,6 +11,22 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-zen10] ZEN-10: colar um laudo reconhece quase todas as linhas do modelo — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+Queixa: um laudo completo colado no modelo "Obstétrica de 2º ou 3º Trimestre (padrão)" quase não era reconhecido (só 3 das 13 linhas com campos). Causas encontradas (nada específico desse texto):
+
+- **Marcas da calculadora no texto colado** (`js/ui-import.js`). O laudo copiado do app traz " (p8)", " (<p3)", " e 2 dias", " (abaixo do p5)", que não existem na frase do banco; a expressão da linha falhava por causa deles. Agora essas marcas são tiradas só para comparar e voltam como as mesmas marcas não editáveis da calculadora (`data-paste`, valor de origem em `data-pv`), só quando vêm logo depois do valor e da unidade; em qualquer outro lugar ("V.R.: 90-130 mm (p50)") continuam texto comum.
+- **Sinais diferentes**: "±" x "+-" x "+/-", hífen x travessão x sinal de menos, "º" x "°", aspas retas x curvas passam a valer o mesmo.
+- **Fim da linha**: ponto, dois-pontos, ponto e vírgula e espaços no fim ("Normoidramnia: ") são opcionais; os espaços do fim colados ficam no laudo.
+- **Recuo e marcadores**: qualquer recuo (espaços, tabulação) e marcadores "-", "–", "—", "•", "·", "▪", "●" na frente; o recuo/marcador colado é mantido como veio.
+- **Linhas só de lista** (ex.: `?[Normoidramnia:|Polidramnia:|...]`) eram ignoradas por ter pouco texto fixo; agora entram quando todas as opções têm 5 letras ou mais.
+- **Quebras de linha diferentes do banco**: 2–3 linhas coladas seguidas que juntas formam uma frase do banco são reconhecidas (cada quebra é mantida onde estava); uma frase do banco no meio de uma linha mais longa também (o texto antes e depois fica como está).
+- **Linha crítica** (`*****`) é reconhecida sem as marcas da calculadora e quando a linha foi dividida.
+- **Escolha de lista**: o campo mostra o texto como foi colado (antes mostrava o do banco: ponto final e maiúsculas do banco).
+- **Calculadoras** (`js/calc-bio.js`, `js/calc-dop.js`; só lógica não clínica, fórmulas intactas): " (pNN)", " e N dias" e " (abaixo do p5)" colados são mantidos enquanto o campo ainda tem o valor colado; se o valor mudar, a calculadora assume como antes. Valores colados já eram mantidos como edição manual (peso fetal só é recalculado se uma medida muda). A atualização do sufixo passou a informar se mudou algo, para não repetir o evento.
+- **Resultado**: no modelo obstétrico 2º/3º tri, 3 de 13 linhas com campos antes; 13 de 13 agora (mais a linha crítica marcada) e o texto idêntico. Nos 39 modelos com campos do banco do usuário (275 campos), a mesma varredura (linhas montadas do próprio modelo) reconheceu 94,5% antes e 98,5% depois nas linhas exatas; com recuo e "- ": 94,5% → 98,5%; espaço no fim e sem ponto: 10,5% → 98,5%; ± / traço trocados: 81,5% → 98,5%; linhas divididas: 28,4% → 94,9%; linhas juntas: 80,7% → 93,8%; marcas da calculadora: 62,2% → 98,5%. Não reconhecidas: títulos de uma letra ("EMBRIÃO A/B") de propósito (pouco texto para ter certeza); linha crítica colada junta com a frase seguinte.
+- **Testes**: `test/colar_test.py` (54 casos com banco genérico embutido; com `UF_BANCO` apontando para o banco fora do repo, mais 15 casos que montam as linhas de todos os modelos). Nada do banco ou do laudo de exemplo no repositório.
+
 ## [etapa-zen9] ZEN-9: hierarquia visual da lista da esquerda (Exames / Modelos / Frases) — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 Queixa do usuário (Edge): tamanhos de fonte maiores em submenus, cartões de alturas diferentes (quebras de linha), cor fraca antes de cartão forte seguido de cartão sem cor. Só CSS e uma classe de foco (`js/ui-layout.js`); nenhum texto novo na tela, nenhum texto clínico, banco, template, calculadora ou fórmula alterado.
