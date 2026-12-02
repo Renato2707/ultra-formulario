@@ -4,7 +4,7 @@
  */
 UFUI.part('ui-import', function (UI, R) {
   'use strict';
-  var RG, RG_UNIT, COPY_MSG, dragSrc, nativeDrag, tbs, ti;   /* deste arquivo */
+  var RG, RG_UNIT, RG_IND, RG_PM, RG_BUL, COPY_MSG, dragSrc, nativeDrag, tbs, ti;   /* deste arquivo */
   var $, on, esc, qsa, trim, toast, S, editor, confirmModal, chipHtml, textLines, lineText, saveRange,
       setRange, focusEditor, restoreRange, exec, ensureNotEmpty, insertBlock, undoRemoval, afterChange,
       jumpNextCrit, nextField, multiChipHtml, normalize, clearRepMarks, loadedModel, renderNav, edText, edHtml,
@@ -19,7 +19,15 @@ UFUI.part('ui-import', function (UI, R) {
   R(function () {
     RG = { bank: null, pats: [], loose: [], crit: [] };
     RG_UNIT = /^(mm|cm|cm\u00b3|cm3|ml|bpm|g|%|semanas?|dias?)([.,;:)]?)$/i;
+    RG_PM = '(?:\\u00b1|\\+\\s*\\/?\\s*[-\\u2013\\u2212])';
+    RG_IND = /^\s*(?:[\u2022\u00b7\u25aa\u25cf\-\u2013\u2014]\s*)?/;   /* indentation and/or bullet in front of a pasted line */
+    RG_BUL = /^\s*[\u2022\u00b7\u25aa\u25cf\-\u2013\u2014]\s*/;   /* bullets: \u2022 \u00b7 \u25aa \u25cf - \u2013 \u2014 */
   });
+  /* ZEN-10: the last literal of a line (or an option) may lose or gain its closing . : ; , and trailing spaces */
+  function rgLitEnd(t, loose) {
+    var body = String(t).replace(/[.:;,]+\s*$/, '');
+    return body.length === String(t).length ? rgLit(t, loose) : rgLit(body, loose) + '\\s*[.:;,]*\\s*';
+  }
   function rgLit(t, loose) {   /* C6p loose: a unit word may be missing or repeated */
     var out = '', i, c, w;
     if (loose) {
@@ -34,6 +42,12 @@ UFUI.part('ui-import', function (UI, R) {
     for (i = 0; i < t.length; i++) {
       c = t.charAt(i);
       if (/\s/.test(c)) { if (!/\\s\*$/.test(out)) { out += '\\s*'; } }
+      else if (c === '+' && (w = /^\+\s*\/?\s*[-\u2013\u2212]/.exec(t.substring(i)))) { out += RG_PM; i += w[0].length - 1; }   /* ZEN-10: "+-", "+/-" and "\u00b1" are the same sign */
+      else if (c === '\u00b1') { out += RG_PM; }
+      else if (/[-\u2010-\u2015\u2212]/.test(c)) { out += '[-\\u2010-\\u2015\\u2212]'; }   /* hyphen, en/em dash, minus */
+      else if (c === '\u00ba' || c === '\u00b0') { out += '[\\u00ba\\u00b0]'; }
+      else if (c === '\u2018' || c === '\u2019' || c === "'") { out += '[\'\\u2018\\u2019]'; }
+      else if (c === '\u201c' || c === '\u201d' || c === '"') { out += '["\\u201c\\u201d]'; }
       else if (c === 'x' || c === 'X' || c === '\u00d7') { out += '[xX\u00d7]'; }
       else if (c === '\u00b3' || c === '3') { out += '[3\u00b3]'; }
       else if (c === '\u00b2' || c === '2') { out += '[2\u00b2]'; }
@@ -51,7 +65,7 @@ UFUI.part('ui-import', function (UI, R) {
       if (loose) { add(f.type === 'select' ? '.*?' : '.*?'); seg.push({ f: f, loose: 1 }); pos = f.offset + f.raw.length; continue; }
       if (f.type === 'select') {
         alts = [];
-        for (k = 0; k < f.options.length; k++) { alts.push(depth < 3 ? rgCompile(f.options[k], false, depth + 1).src : rgLit(f.options[k])); }
+        for (k = 0; k < f.options.length; k++) { alts.push(depth < 3 ? rgCompile(f.options[k], false, depth + 1).src : rgLitEnd(f.options[k])); }
         alts.sort(function (a, b) { return b.length - a.length; });
         if (f.multi) {   /* C6h: "a", "a e b", "a, b e c" */
           /* C6i: later items may be just the end of an option ("... tipo a, b e c"); the exact split is checked in rgMulti */
@@ -70,7 +84,7 @@ UFUI.part('ui-import', function (UI, R) {
       else { add('(?:\\*\\s*)?\\d+(?:[.,]\\d+)?(?:\\s*\\*)?|_+(?:,_+)?|\\*(?:,\\*)?'); }   /* C6p: "*" = blank; a "*" left beside the number is ignored */
       seg.push({ f: f }); pos = f.offset + f.raw.length;
     }
-    if (pos < text.length) { seg.push({ lit: text.substring(pos) }); add(rgLit(text.substring(pos), loose)); }
+    if (pos < text.length) { seg.push({ lit: text.substring(pos) }); add(rgLitEnd(text.substring(pos), loose)); }
     return { seg: seg, src: src };
   }
   /* C6o/C6p: plain-text "intermediate" form of a bank text (for other systems): any field -> *, ?[a|b] -> "a / b", no other markup */
@@ -93,7 +107,7 @@ UFUI.part('ui-import', function (UI, R) {
   /* lote: critical lines of the bank (***), compared folded: spaces/NBSP/tabs, accents, case, bullet and trailing
      spaces do not matter; a field (* / ?[ ]) may hold a number, ___ or one of its options */
   function rgSp(t) { return String(t).replace(/[\u00a0\u2007\u202f\t]/g, ' ').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, ''); }
-  function rgBare(t) { return rgSp(String(t).replace(/^\s*[\u2022\-\u2013]\s*/, '')); }
+  function rgBare(t) { return rgSp(String(t).replace(RG_BUL, '')); }
   function rgCritAdd(body, crit) {
     var ls = String(body || '').split('\n'), q, l, cc;
     for (q = 0; q < (crit || []).length; q++) {
@@ -105,11 +119,24 @@ UFUI.part('ui-import', function (UI, R) {
     for (q = 0; q < ls.length; q++) { l = rgBare(ls[q]); if (l) { RG.anyExact[l] = (RG.anyExact[l] || 0) + 1; } }
   }
   function rgIsCrit(line) {
-    var b = rgBare(line), f, i; if (b.length < 4 || !RG.crit.length) { return false; }
+    var b = rgBare(rgDeco(rgBare(line)).t), f, i; if (b.length < 4 || !RG.crit.length) { return false; }
     if (RG.plainExact[b] && !RG.critExact[b]) { return false; }   /* the same text is a plain (non-critical) line of the bank */
     f = foldKeep(b);
     for (i = 0; i < RG.crit.length; i++) { if (RG.crit[i].test(f)) { return true; } }
     return false;
+  }
+  /* ZEN-10: a line that is only choice lists ("?[Normoidramnia:|Polidramnia:|...]") has no fixed text, but its options are
+     long enough words (5+ letters each) to be sure */
+  function rgSelOnly(l) {
+    var fs = UltraParser.fieldsOf(l), i, k, pos = 0, rest = '';
+    if (!fs.length) { return false; }
+    for (i = 0; i < fs.length; i++) {
+      if (fs[i].type !== 'select') { return false; }
+      rest += l.substring(pos, fs[i].offset); pos = fs[i].offset + fs[i].raw.length;
+      for (k = 0; k < fs[i].options.length; k++) { if (fs[i].options[k].replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length < 5) { return false; } }
+    }
+    rest += l.substring(pos);
+    return rest.replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length === 0;
   }
   function rgPats() {
     if (!S.bank) { return []; }
@@ -128,14 +155,14 @@ UFUI.part('ui-import', function (UI, R) {
     for (i = 0; i < bodies.length; i++) {
       ls = String(bodies[i] || '').split('\n');
       for (j = 0; j < ls.length; j++) {
-        l = ls[j].replace(/\r$/, '').replace(/^\s*[\u2022\-\u2013]\s*/, '').replace(/^\s+|\s+$/g, '');
+        l = ls[j].replace(/\r$/, '').replace(RG_BUL, '').replace(/^\s+|\s+$/g, '');
         if (!l || seen[l] || l.indexOf('?[') < 0 && l.indexOf('?+[') < 0 && l.indexOf('*') < 0) { continue; }
         lit = l.replace(/\?\+?\[[^\]]*\]|\*/g, '').replace(/[^A-Za-z\u00c0-\u00ff]/g, '');
-        if (lit.length < 4) { continue; }   /* too little fixed text to be sure */
+        if (lit.length < 4 && !rgSelOnly(l)) { continue; }   /* too little fixed text to be sure */
         try { c = rgCompile(l, true, 0); if (!c.seg.length) { continue; } c.re = new RegExp('^' + c.src + '$', 'i'); c.lit = lit.length; } catch (e) { continue; }
         seen[l] = 1; RG.pats.push(c);
         /* C6p: tolerant copy (any text where a field is, unit missing/repeated), tried only when no exact line matches */
-        if (lit.length >= 8) { try { var c2 = rgCompile(l, true, 0, true); c2.re = new RegExp('^' + c2.src + '$', 'i'); c2.lit = 0; for (k = 0; k < c2.seg.length; k++) { if (c2.seg[k].lit !== undefined) { c2.lit += c2.seg[k].lit.replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length; } } if (c2.lit >= 8) { RG.loose.push(c2); } } catch (e2) { /* skip */ } }
+        if (lit.length >= 8) { try { var c2 = rgCompile(l, true, 0, true); c2.re = new RegExp('^' + c2.src + '$', 'i'); c2.isLoose = 1; c2.lit = 0; for (k = 0; k < c2.seg.length; k++) { if (c2.seg[k].lit !== undefined) { c2.lit += c2.seg[k].lit.replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length; } } if (c2.lit >= 8) { RG.loose.push(c2); } } catch (e2) { /* skip */ } }
       }
     }
     RG.pats.sort(function (a, b) { return b.lit - a.lit; });
@@ -185,8 +212,8 @@ UFUI.part('ui-import', function (UI, R) {
         if (UltraParser.fieldsOf(f.options[k]).length) {
           c = rgCompile(f.options[k], true, 1); m = new RegExp('^' + c.src + '$', 'i').exec(v);
           if (m) { return rgHtml(c, m); }
-        } else if (new RegExp('^' + rgLit(f.options[k]) + '$', 'i').test(v)) {
-          return '<span class="fld f-sel f-ok" data-t="s" data-v="' + k + '" data-o="' + esc(JSON.stringify(f.options)) + '" title="Clique para trocar">' + esc(f.options[k]) + '</span>';
+        } else if (new RegExp('^' + rgLitEnd(f.options[k]) + '$', 'i').test(v)) {
+          return '<span class="fld f-sel f-ok" data-t="s" data-v="' + k + '" data-o="' + esc(JSON.stringify(f.options)) + '" title="Clique para trocar">' + esc(v) + '</span>';   /* the pasted text, as pasted (not the banco's casing/ending) */
         }
       }
       return esc(v);
@@ -197,10 +224,58 @@ UFUI.part('ui-import', function (UI, R) {
     /* lote: data-paste = value came from the pasted text: a calculator keeps it as typed (as a manual edit) */
     return '<span class="fld f-ok" data-t="' + t + '" data-ph="' + UI.PH[t] + '" data-paste="1">' + esc(v) + '</span>';
   }
-  function rgHtml(c, m) {
-    var out = '', i;
-    for (i = 0; i < c.seg.length; i++) { out += c.seg[i].lit !== undefined ? esc(m[i + 1]) : rgFieldHtml(c.seg[i].f, m[i + 1], c.seg[i].loose); }
-    return out;
+  /* ZEN-10: decorations that the app's own calculators write after a value (" (p8)", " e 2 dias", " (abaixo do p5)") are
+     taken off the pasted line before matching and put back as the same non-editable spans (data-paste = keep as pasted).
+     Returns {t: line without them, d: [{off, txt, cls}]}; off = where they go in t. */
+  function rgDeco(t) {
+    var recs = [[], [], []], r = String(t), d = [], out = '', i, k, c, n = [0, 0, 0];
+    r = r.replace(/(\b(?:mm|cm|gramas?|g|ml)\b)(\s*)(\(\s*[<>\u2264\u2265]?\s*p\s*\d{1,3}\s*\))/gi, function (x, u, sp, tg) { recs[0].push(sp + tg); return u + '\u0001'; });
+    r = r.replace(/(\d)(\s*semanas?)(\s+e\s+\d+\s+dias?\b)/gi, function (x, nu, w, sf) { recs[1].push(sf); return nu + w + '\u0002'; });
+    r = r.replace(/(\d)(\s*\(abaixo do p5\))/gi, function (x, nu, tg) { recs[2].push(tg); return nu + '\u0003'; });
+    for (i = 0; i < r.length; i++) {
+      c = r.charAt(i); k = c === '\u0001' ? 0 : (c === '\u0002' ? 1 : (c === '\u0003' ? 2 : -1));
+      if (k < 0) { out += c; continue; }
+      d.push({ off: out.length, txt: recs[k][n[k]++], cls: k === 0 ? 'uc-pct' : (k === 1 ? 'uc-suf' : 'uc-dop') });
+    }
+    return { t: out, d: d };
+  }
+  function rgDecoHtml(dc, pv) { return '<span class="' + dc.cls + '" contenteditable="false" data-paste="1" data-pv="' + esc(pv) + '">' + esc(dc.txt) + '</span>'; }
+  /* html of one match. decos: calculator decorations (see rgDeco); brk: offsets in the joined text where the pasted lines
+     were split (the artificial space there is dropped and the line is closed/reopened with op). null = could not place
+     everything, so the caller keeps the line as plain text (the text is never changed). */
+  function rgHtml(c, m, decos, brk, op) {
+    var out = '', i, pos = 0, L, tx, ev, e, at, pre, last = '', placed = 0, nd = (decos ? decos.length : 0) + (brk ? brk.length : 0), cut, h;
+    for (i = 0; i < c.seg.length; i++) {
+      tx = String(m[i + 1]); L = tx.length;
+      if (c.seg[i].lit !== undefined) {
+        ev = [];
+        for (e = 0; decos && e < decos.length; e++) { if (decos[e].off >= pos && decos[e].off <= pos + L && !decos[e].done) { ev.push({ off: decos[e].off, dc: decos[e] }); } }
+        for (e = 0; brk && e < brk.length; e++) { if (brk[e] >= pos && brk[e] < pos + L && !brk.done[e]) { ev.push({ off: brk[e], b: e }); } }
+        ev.sort(function (x, y) { return x.off - y.off; });
+        cut = 0; h = '';
+        for (e = 0; e < ev.length; e++) {
+          at = ev[e].off - pos; if (at < cut) { continue; }
+          h += esc(tx.substring(cut, at));
+          if (ev[e].dc) {
+            /* only right after a field's value and its unit word is it the calculator's decoration; anywhere else it is plain text (e.g. "V.R.: 90-130 mm (p50)") */
+            pre = tx.substring(0, at);
+            if (last && (ev[e].dc.cls === 'uc-pct' ? /^\s*(?:mm|cm|gramas?|g|ml)$/i.test(pre) : (ev[e].dc.cls === 'uc-suf' ? /^\s*semanas?$/i.test(pre) : pre === ''))) { h += rgDecoHtml(ev[e].dc, last); }
+            else { h += esc(ev[e].dc.txt); }
+            ev[e].dc.done = 1; cut = at;
+          }
+          else { h += '</div>' + op + esc(brk.pre[ev[e].b] || ''); brk.done[ev[e].b] = 1; cut = at + 1; }   /* the joined-text space is not part of the pasted text */
+          placed++;
+        }
+        out += h + esc(tx.substring(cut)); last = '';
+      } else {
+        for (e = 0; brk && e < brk.length; e++) { if (brk[e] >= pos && brk[e] < pos + L) { return null; } }
+        out += rgFieldHtml(c.seg[i].f, m[i + 1], c.seg[i].loose);
+        last = tx.replace(/^\s+|\s+$/g, '').replace(/^\*\s*|\s*\*$/g, '');
+        if (!/^\d+(?:[.,]\d+)?$/.test(last)) { last = ''; }
+      }
+      pos += L;
+    }
+    return placed === nd ? out : null;
   }
   /* C6p: value from a tolerant match: what is clear becomes the field; anything doubtful = blank / not chosen */
   function rgLooseHtml(f, v) {
@@ -222,19 +297,71 @@ UFUI.part('ui-import', function (UI, R) {
     if (n && n.length === 1 && !k) { return rgFieldHtml(f, n[0]); }
     return /[A-Za-z\u00c0-\u00ff]/.test(k) ? esc(v) : chipHtml(f);   /* words are never thrown away */
   }
+  /* one pasted line (already without decorations) against the bank's patterns: exact first, then the tolerant copies */
+  function rgTry(core) {
+    var pats = RG.pats, j, m = null, pz = pats;
+    if (core.length <= 3) { return null; }
+    for (j = 0; j < pats.length; j++) { m = pats[j].re.exec(core); if (m) { return { c: pats[j], m: m }; } }
+    pz = RG.loose;
+    for (j = 0; j < pz.length; j++) { try { m = pz[j].re.exec(core); } catch (e) { m = null; } if (m) { return { c: pz[j], m: m }; } }
+    return null;
+  }
+  /* a pattern found INSIDE a longer pasted line (the pasted layout joined two bank lines): the text before and after stays as it is */
+  function rgSpan(line, depth) {
+    var pats = RG.pats, j, c, m, sum, k, st, r, pre, post, h;
+    if (depth > 3 || line.length < 20) { return null; }
+    for (j = 0; j < pats.length; j++) {
+      c = pats[j]; if (c.lit < 12) { continue; }
+      if (!c.reU) { try { c.reU = new RegExp('(?:^|\\s)' + c.src + '(?=$|[\\s.;:,)])', 'i'); } catch (e) { c.reU = false; } }
+      if (!c.reU) { continue; }
+      m = c.reU.exec(line); if (!m) { continue; }
+      sum = 0; for (k = 1; k < m.length; k++) { sum += String(m[k]).length; }
+      st = m.index + m[0].length - sum;
+      h = rgHtml(c, [m[0].substring(m[0].length - sum)].concat(m.slice(1)), null, null, ''); if (h === null) { continue; }
+      pre = line.substring(0, st); post = line.substring(st + sum);
+      return (pre ? (rgSpan(pre, depth + 1) || esc(pre)) : '') + h + (post ? (rgSpan(post, depth + 1) || esc(post)) : '');
+    }
+    return null;
+  }
   /* text -> html of line divs, or null when no line was recognized */
   function recognizeText(text) {
-    var pats = rgPats(), ls = String(text).replace(/\r\n?/g, '\n').split('\n'), out = [], hit = 0, i, j, l, b, m, core, ck, op;
+    var pats = rgPats(), ls = String(text).replace(/\r\n?/g, '\n').split('\n'), out = [], hit = 0, i, j, k, l, b, core, ck, op, dc, r, h, one = [], used, jt, brks, ds, q, o1, okp, nx;
     if ((!pats.length && !RG.crit.length) || ls.length < 1) { return null; }
+    for (i = 0; i < ls.length; i++) {   /* pass 1: every line on its own */
+      l = ls[i]; b = RG_IND.exec(l); core = l.substring(b[0].length).replace(/\s+$/, ''); dc = rgDeco(core);
+      r = rgTry(dc.t); h = r ? rgHtml(r.c, r.m, dc.d, null, '') : null;
+      if (h === null && dc.d.length) { dc = { t: core, d: [] }; r = rgTry(core); h = r ? rgHtml(r.c, r.m, null, null, '') : null; }   /* the bank line itself has "(p5)" etc. */
+      one.push({ b: b, core: core, dc: dc, h: h, ck: rgIsCrit(l), tail: /\s+$/.exec(l) && core ? /\s+$/.exec(l)[0] : '' });
+    }
     for (i = 0; i < ls.length; i++) {
-      l = ls[i]; b = /^\s*[\u2022\-\u2013]\s*/.exec(l); core = l.replace(/^\s*[\u2022\-\u2013]\s*/, '').replace(/\s+$/, '');
-      m = null;
-      var pz = pats;
-      if (core.length > 3) { for (j = 0; j < pats.length; j++) { m = pats[j].re.exec(core); if (m) { break; } } }
-      if (!m && core.length > 3) { pz = RG.loose; for (j = 0; j < pz.length; j++) { try { m = pz[j].re.exec(core); } catch (e) { m = null; } if (m) { break; } } }
-      ck = rgIsCrit(l); op = ck ? '<div class="crit">' : '<div>';   /* lote: critical line of the bank */
-      if (ck) { hit++; }
-      if (m) { hit++; out.push(op + (b ? esc(b[0]) : '') + rgHtml(pz[j], m) + '</div>'); }
+      l = ls[i]; o1 = one[i]; op = o1.ck ? '<div class="crit">' : '<div>';
+      if (o1.h === null && o1.core.length > 3 && !o1.ck) {
+        /* pass 2: the pasted layout split one bank line over 2-3 lines: try them joined */
+        used = 0;
+        for (k = 1; k <= 2 && !used && i + k < ls.length; k++) {
+          ds = []; for (q = 0; q < o1.dc.d.length; q++) { ds.push({ off: o1.dc.d[q].off, txt: o1.dc.d[q].txt, cls: o1.dc.d[q].cls }); }
+          brks = []; brks.pre = []; jt = o1.dc.t; okp = true;
+          for (j = 1; j <= k; j++) {
+            nx = one[i + j];
+            if (nx.h !== null || !nx.core || nx.ck) { okp = false; break; }
+            brks.push(jt.length); brks.pre.push(nx.b[0]); jt += ' ';
+            for (q = 0; q < nx.dc.d.length; q++) { ds.push({ off: jt.length + nx.dc.d[q].off, txt: nx.dc.d[q].txt, cls: nx.dc.d[q].cls }); }
+            jt += nx.dc.t;
+          }
+          if (!okp) { break; }
+          r = rgTry(jt); if (!r || r.c.isLoose) { continue; }
+          brks.done = {}; ck = rgIsCrit(jt); op = ck ? '<div class="crit">' : '<div>';
+          h = rgHtml(r.c, r.m, ds, brks, op);
+          if (h !== null) { out.push(op + esc(o1.b[0]) + h + esc(one[i + k].tail) + '</div>'); hit += 1 + k; if (ck) { hit++; } i += k; used = 1; }
+        }
+        if (used) { continue; }
+      }
+      if (o1.h === null && o1.core.length >= 20) {   /* pass 3: a bank line inside a longer pasted line */
+        h = o1.dc.d.length ? null : rgSpan(o1.core, 0);
+        if (h) { hit++; out.push(op + esc(o1.b[0]) + h + esc(o1.tail) + '</div>'); continue; }
+      }
+      if (o1.ck) { hit++; }
+      if (o1.h !== null) { hit++; out.push(op + esc(o1.b[0]) + o1.h + esc(o1.tail) + '</div>'); }
       else { out.push(op + (l ? esc(l) : '<br>') + '</div>'); }
     }
     return hit ? { html: out.join(''), hits: hit, lines: ls.length } : null;
