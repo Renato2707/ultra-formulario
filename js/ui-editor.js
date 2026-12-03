@@ -177,6 +177,12 @@ UFUI.part('ui-editor', function (UI, R) {
       for (bi = 0; bi < bs.length && !line; bi++) { if (bs[bi] && bs[bi].nodeType === 1 && BLOCK[bs[bi].nodeName] && trim(lineText(bs[bi])) === '' && !bs[bi].querySelector('.fld')) { line = bs[bi]; } }
       if (line) { r = document.createRange(); r.selectNodeContents(line); r.collapse(true); setRange(r); }
     }
+    /* ZEN-10b: pasting over / into a critical line whose text is gone (the selection covered it, or it was erased): that empty line
+       still carries the critical mark and the browser hands it to the first pasted line; the empty line must be a plain line */
+    if (line && line !== editor && line.attributes && trim(lineText(line)) === '' && !line.querySelector('.fld') && (hasCls(line, 'crit') || hasCls(line, 'crit-ok') || hasCls(line, 'crit-instr'))) {
+      var ca = [], ci; for (ci = 0; ci < line.attributes.length; ci++) { ca.push(line.attributes[ci].name); }
+      for (ci = 0; ci < ca.length; ci++) { line.removeAttribute(ca[ci]); }
+    }
     if (UI.canExecHtml) {
       if (!line || trim(lineText(line)) !== '') {
         if (line) { var r2 = document.createRange(); r2.selectNodeContents(line); r2.collapse(false); setRange(r2); }
