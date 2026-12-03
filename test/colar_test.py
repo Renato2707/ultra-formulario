@@ -128,14 +128,14 @@ with sync_playwright() as p:
     ck('2 valor mudado depois: o percentil colado "(p8)" sai e a calculadora assume', u'(DBP): 70 mm (<p3)' in t, [x for x in t.split('\n') if 'DBP' in x])
     ck('2 as outras medidas coladas (não mexidas) seguem como coladas', u'(CC): 330 mm (p5).' in t and u'(CA): 330 mm (p6).' in t, [x for x in t.split('\n') if 'mm' in x])
     # ---------- 3) variações de layout ----------
-    def variant(name, fn, minf=11, crit=True):
-        empty(pg); paste(pg, fn(PASTED)); t = fn(PASTED)
+    def variant(name, fn, minf=11, crit=True, exp=None):
+        empty(pg); paste(pg, fn(PASTED)); t = exp(PASTED) if exp else fn(PASTED)
         ck('3 %s: campos reconhecidos' % name, chips(pg) >= minf, chips(pg))
         ck('3 %s: texto idêntico' % name, same(raw(pg), t), raw(pg))
         if crit: ck('3 %s: linha crítica marcada' % name, len(crits(pg)) == 1, crits(pg))
     variant('±', lambda s: s.replace('+-', u'±'))
     variant('travessão longo e hífen', lambda s: s.replace(u'0 – III', '0 - III').replace('    - ', u'    – '))
-    variant('recuo de tabulação', lambda s: s.replace('    - ', '\t'))
+    variant('recuo de tabulação (sem marcador: o recuo sai da linha reconhecida)', lambda s: s.replace('    - ', '\t'), exp=lambda s: s.replace('    - ', ''))
     variant('marcador •', lambda s: s.replace('    - ', u'  • '))
     variant('sem ponto/dois-pontos no fim e espaços', lambda s: re.sub(r'[.:] ?(\n|$)', '  \n', s))
     variant('MAIÚSCULAS nos títulos', lambda s: s.replace('Hipótese/Impressão diagnóstica:', u'HIPÓTESE/IMPRESSÃO DIAGNÓSTICA:'), 11)
