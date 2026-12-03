@@ -138,6 +138,9 @@ UFUI.part('ui-import', function (UI, R) {
     rest += l.substring(pos);
     return rest.replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length === 0;
   }
+  /* what stays in front of a recognized line as pasted: a bullet (with its indentation); plain spaces/tabs alone are dropped,
+     so a line that starts with a field ("Normoidramnia:") never gets a leading space */
+  function rgPre(b) { return /\S/.test(b[0]) ? b[0] : ''; }
   function rgPats() {
     if (!S.bank) { return []; }
     if (RG.bank === S.bank) { return RG.pats; }
@@ -344,7 +347,7 @@ UFUI.part('ui-import', function (UI, R) {
           for (j = 1; j <= k; j++) {
             nx = one[i + j];
             if (nx.h !== null || !nx.core || nx.ck) { okp = false; break; }
-            brks.push(jt.length); brks.pre.push(nx.b[0]); jt += ' ';
+            brks.push(jt.length); brks.pre.push(rgPre(nx.b)); jt += ' ';
             for (q = 0; q < nx.dc.d.length; q++) { ds.push({ off: jt.length + nx.dc.d[q].off, txt: nx.dc.d[q].txt, cls: nx.dc.d[q].cls }); }
             jt += nx.dc.t;
           }
@@ -352,16 +355,16 @@ UFUI.part('ui-import', function (UI, R) {
           r = rgTry(jt); if (!r || r.c.isLoose) { continue; }
           brks.done = {}; ck = rgIsCrit(jt); op = ck ? '<div class="crit">' : '<div>';
           h = rgHtml(r.c, r.m, ds, brks, op);
-          if (h !== null) { out.push(op + esc(o1.b[0]) + h + esc(one[i + k].tail) + '</div>'); hit += 1 + k; if (ck) { hit++; } i += k; used = 1; }
+          if (h !== null) { out.push(op + esc(rgPre(o1.b)) + h + esc(one[i + k].tail) + '</div>'); hit += 1 + k; if (ck) { hit++; } i += k; used = 1; }
         }
         if (used) { continue; }
       }
       if (o1.h === null && o1.core.length >= 20) {   /* pass 3: a bank line inside a longer pasted line */
         h = o1.dc.d.length ? null : rgSpan(o1.core, 0);
-        if (h) { hit++; out.push(op + esc(o1.b[0]) + h + esc(o1.tail) + '</div>'); continue; }
+        if (h) { hit++; out.push(op + esc(rgPre(o1.b)) + h + esc(o1.tail) + '</div>'); continue; }
       }
       if (o1.ck) { hit++; }
-      if (o1.h !== null) { hit++; out.push(op + esc(o1.b[0]) + o1.h + esc(o1.tail) + '</div>'); }
+      if (o1.h !== null) { hit++; out.push(op + esc(rgPre(o1.b)) + o1.h + esc(o1.tail) + '</div>'); }
       else { out.push(op + (l ? esc(l) : '<br>') + '</div>'); }
     }
     return hit ? { html: out.join(''), hits: hit, lines: ls.length } : null;

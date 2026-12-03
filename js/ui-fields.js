@@ -99,6 +99,7 @@ UFUI.part('ui-fields', function (UI, R) {
     var pend = [], instr = [], l = qsa(editor, '.crit'), i, el;
     for (i = 0; i < l.length; i++) {
       el = l[i];
+      if (trim(lineText(el)) === '') { continue; }   /* ZEN-10b: a critical line whose text was erased has nothing left to review (no empty box in the review) */
       /* only an explicit Confirmar in the review counts; changing a confirmed line makes it pending again (D3) */
       if (hasCls(el, 'crit-ok')) {
         if (el.getAttribute('data-conf') === null || lineText(el) === el.getAttribute('data-conf')) { continue; }
