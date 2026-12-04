@@ -223,7 +223,7 @@ UFUI.part('ui-layout', function (UI, R) {
     tipFor = null;
     on(navList, 'mouseover', function (e) {
       var c = navCard(e.target), card = c && c.getAttribute('data-ph') !== null ? S.phraseIndex[c.getAttribute('data-ph')] : null;
-      if (!card || hasCls(c, 'sel')) { phTip.style.display = 'none'; tipFor = null; return; }
+      if (!card) { phTip.style.display = 'none'; tipFor = null; return; }   /* ZEN-9b: também no selecionado (ele não abre mais por extenso) */
       if (tipFor === c) { return; }
       tipFor = c; phTip.innerHTML = rawHtml(card.src, '');
       var rc = c.getBoundingClientRect();
@@ -234,6 +234,19 @@ UFUI.part('ui-layout', function (UI, R) {
     on(navList, 'mouseleave', function () { phTip.style.display = 'none'; tipFor = null; });
     on(navList, 'scroll', function () { phTip.style.display = 'none'; tipFor = null; });
     on(navList, 'mousedown', function () { phTip.style.display = 'none'; tipFor = null; rmCls(document.body, 'usekbd'); });   /* ZEN-9: anel de foco só no teclado */
+    /* ZEN-9b: clique fora do campo de pesquisa (e fora dos cartões da lista) recolhe todos os grupos de frases abertos */
+    on(document, 'mousedown', function (e) {
+      if (S.level !== 3) { return; }
+      var t = e.target, sb = $('navSearch').parentNode, k, any = false;
+      if (sb && (t === sb || sb.contains(t))) { return; }
+      if (navList.contains(t) && navCard(t)) { return; }
+      for (k in S.openSecs) { if (S.openSecs.hasOwnProperty(k) && S.openSecs[k]) { any = true; } }
+      if (trim($('navSearch').value) && !S.qFold) { any = true; }
+      if (!any) { return; }
+      S.openSecs = {}; if (trim($('navSearch').value)) { S.qFold = true; }
+      phTip.style.display = 'none'; tipFor = null;
+      renderNav(true);
+    });
     on(navList, 'keydown', function (e) {
       var c = navCard(e.target); if (!c) { return; }
       addCls(document.body, 'usekbd');
@@ -259,7 +272,7 @@ UFUI.part('ui-layout', function (UI, R) {
       if (k === 27) { e.preventDefault(); e.stopPropagation(); if (this.value) { clearNavSearch(); } else { navBack(); } return; }
       /* C6e: Backspace in the search box only edits the text (it used to go back to the templates when empty) */
     });
-    on($('navSearch'), 'input', function () { S.navSearch[S.level - 1] = this.value; saveSearch(); renderNav(); });
+    on($('navSearch'), 'input', function () { S.navSearch[S.level - 1] = this.value; S.qFold = false; saveSearch(); renderNav(); });
   });
   function clearNavSearch() { var si = $('navSearch'); si.value = ''; S.navSearch[S.level - 1] = ''; saveSearch(); renderNav(); si.focus(); }
   R(function () {
