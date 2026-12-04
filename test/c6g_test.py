@@ -1,5 +1,5 @@
-"""C6g (sobre C6e): painel limpo (cartões recolhidos, ponto de estado), barra de formatação acima do laudo, Backspace na pesquisa,
-reconhecimento de laudo colado, TI-RADS unificado (6 linhas após a frase do nódulo; formulário que insere a frase do banco).
+"""C6g (sobre C6e): as 6 linhas do TI-RADS no laudo são texto editável (não contenteditable=false); linha editada fica como
+escrita e linha apagada não volta, também ao mudar a escolha do nódulo.
 Banco genérico embutido (frases equivalentes, nenhum texto real). Uso: python test/c6g_test.py (playwright + chromium)"""
 import os, sys, tempfile, json
 from playwright.sync_api import sync_playwright
