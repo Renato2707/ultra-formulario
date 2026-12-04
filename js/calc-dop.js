@@ -66,14 +66,18 @@
   }
   /* ZEN-10: " (abaixo do p5)" that came with a pasted report (data-paste) stays while the field still holds the pasted value (data-pv) */
   function kept(s) { var f = s.previousSibling; return s.getAttribute('data-paste') !== null && !!f && H.hasCls(f, 'fld') && String(f.textContent || '') === s.getAttribute('data-pv'); }
+  /* ZEN-10c: a marca é texto editável comum; data-cv = o que a calculadora/colagem escreveu (editada pelo médico = dele, fica);
+     data-wdop no campo = valor do campo com a marca presente (marca apagada com o mesmo valor = não volta até o valor mudar) */
+  function own(s) { var cv = s.getAttribute('data-cv'); return kept(s) || (cv !== null && String(s.textContent || '') !== cv); }
   function tagOf(f) { var n = f.nextSibling; return n && H.hasCls(n, 'uc-dop') ? n : null; }
   function setTag(f, txt) {   /* " (abaixo do p5)" logo após o campo da RCP */
-    var s = tagOf(f);
-    if (s && kept(s)) { s.ucGen = gen; return false; }
-    if (txt === null) { if (s) { s.parentNode.removeChild(s); return true; } return false; }
-    if (s) { s.ucGen = gen; if (s.textContent !== txt) { s.textContent = txt; return true; } return false; }
-    var sp = document.createElement('span'); sp.className = 'uc-dop'; sp.setAttribute('contenteditable', 'false'); sp.textContent = txt; sp.ucGen = gen;
-    f.parentNode.insertBefore(sp, f.nextSibling); return true;
+    var s = tagOf(f), fv = String(f.textContent || '');
+    if (s && own(s)) { s.ucGen = gen; f.setAttribute('data-wdop', fv); return false; }
+    if (txt === null) { f.removeAttribute('data-wdop'); if (s) { s.parentNode.removeChild(s); return true; } return false; }
+    if (s) { s.ucGen = gen; f.setAttribute('data-wdop', fv); if (s.textContent !== txt) { s.textContent = txt; s.setAttribute('data-cv', txt); return true; } return false; }
+    if (f.getAttribute('data-wdop') === fv) { return false; }
+    var sp = document.createElement('span'); sp.className = 'uc-dop'; sp.setAttribute('data-cv', txt); sp.textContent = txt; sp.ucGen = gen;
+    f.parentNode.insertBefore(sp, f.nextSibling); f.setAttribute('data-wdop', fv); return true;
   }
   function igDays() { return window.UFCalc && UFCalc.getIgRelatada ? UFCalc.getIgRelatada() : null; }
   function run() {
@@ -103,7 +107,8 @@
       }
       }
       var sp = editor.querySelectorAll('.uc-dop'), q;
-      for (q = sp.length - 1; q >= 0; q--) { if (sp[q].ucGen !== gen && !kept(sp[q])) { sp[q].parentNode.removeChild(sp[q]); changed = true; } }
+      for (q = sp.length - 1; q >= 0; q--) { if (sp[q].getAttribute('contenteditable') !== null) { sp[q].removeAttribute('contenteditable'); }   /* ZEN-10c: laudos/rascunhos antigos */
+        if (sp[q].ucGen !== gen && !own(sp[q])) { var pf = sp[q].previousSibling; if (pf && pf.nodeType === 1 && H.hasCls(pf, 'fld')) { pf.removeAttribute('data-wdop'); } sp[q].parentNode.removeChild(sp[q]); changed = true; } }
       if (changed) {
         var ev;
         try { ev = new Event('input', { bubbles: true }); } catch (e) { ev = document.createEvent('Event'); ev.initEvent('input', true, false); }

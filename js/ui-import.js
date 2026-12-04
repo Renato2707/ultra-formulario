@@ -228,7 +228,7 @@ UFUI.part('ui-import', function (UI, R) {
     return '<span class="fld f-ok" data-t="' + t + '" data-ph="' + UI.PH[t] + '" data-paste="1">' + esc(v) + '</span>';
   }
   /* ZEN-10: decorations that the app's own calculators write after a value (" (p8)", " e 2 dias", " (abaixo do p5)") are
-     taken off the pasted line before matching and put back as the same non-editable spans (data-paste = keep as pasted).
+     taken off the pasted line before matching and put back as the same mark spans (editable text since ZEN-10c) (data-paste = keep as pasted).
      Returns {t: line without them, d: [{off, txt, cls}]}; off = where they go in t. */
   function rgDeco(t) {
     var recs = [[], [], []], r = String(t), d = [], out = '', i, k, c, n = [0, 0, 0];
@@ -242,7 +242,7 @@ UFUI.part('ui-import', function (UI, R) {
     }
     return { t: out, d: d };
   }
-  function rgDecoHtml(dc, pv) { return '<span class="' + dc.cls + '" contenteditable="false" data-paste="1" data-pv="' + esc(pv) + '">' + esc(dc.txt) + '</span>'; }
+  function rgDecoHtml(dc, pv) { return '<span class="' + dc.cls + '" data-paste="1" data-pv="' + esc(pv) + '" data-cv="' + esc(dc.txt) + '">' + esc(dc.txt) + '</span>'; }   /* ZEN-10c: texto editável */
   /* html of one match. decos: calculator decorations (see rgDeco); brk: offsets in the joined text where the pasted lines
      were split (the artificial space there is dropped and the line is closed/reopened with op). null = could not place
      everything, so the caller keeps the line as plain text (the text is never changed). */

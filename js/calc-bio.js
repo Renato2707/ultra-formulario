@@ -30,27 +30,36 @@
   function pctMeasure(k, mm, days) { var a = days / 7; return pctLabel((mm / 10 - MEAN[k](a)) / SD[k]); }
   function pctPfe(g, days) { var a = days / 7; return pctLabel((Math.log(g) - (0.578 + 0.332 * a - 0.00354 * a * a)) / 0.12); }
   function igDays() { var d = window.UFCalc && UFCalc.getIgRelatada ? UFCalc.getIgRelatada() : null; return (d !== null && d >= 98 && d <= 280) ? d : null; }
-  /* trecho " (pNN)" num span não editável logo após a palavra (mm/gramas) que segue o campo */
+  /* trecho " (pNN)" num span (texto editável) logo após a palavra (mm/gramas) que segue o campo */
   /* ZEN-10: " (p8)" / " e 2 dias" that came with a pasted report (data-paste) stay as pasted while the field still holds the pasted value (data-pv) */
   function kept(s) {
     var t = s.previousSibling, f = t && t.nodeType === 3 ? t.previousSibling : null;
     return s.getAttribute('data-paste') !== null && !!f && H.hasCls(f, 'fld') && String(f.textContent || '') === s.getAttribute('data-pv');
   }
+  /* ZEN-10c: the marks are ordinary editable text (Backspace/Delete/typing/triple-click work on them). data-cv = what the calculator
+     (or the paste) wrote; once the doctor edits it, it is his text and stays. data-w<cls> on the field = field value when the mark was
+     there; mark gone while the value is still that one = the doctor erased it, so it is not put back until the value changes */
+  function own(s) { var cv = s.getAttribute('data-cv'); return kept(s) || (cv !== null && String(s.textContent || '') !== cv); }
+  function fldOf(s) { var t = s.previousSibling, f = t && t.nodeType === 3 ? t.previousSibling : null; return f && f.nodeType === 1 && H.hasCls(f, 'fld') ? f : null; }
+  function seen(f, cls) { f.setAttribute('data-w' + cls, String(f.textContent || '')); }
+  function erased(f, cls) { return f.getAttribute('data-w' + cls) === String(f.textContent || ''); }
+  function mkMark(cls, txt) { var sp = document.createElement('span'); sp.ucGen = gen; sp.className = 'uc-' + cls; sp.setAttribute('data-cv', txt); sp.textContent = txt; return sp; }
   function tagOf(f) { var n = f.nextSibling, x = n && n.nodeType === 3 ? n.nextSibling : null; return x && H.hasCls(x, 'uc-pct') ? x : null; }
   function setTag(f, word, txt) {
     var s = tagOf(f), n = f.nextSibling, m;
-    if (s && kept(s)) { s.ucGen = gen; return false; }
+    if (s && own(s)) { s.ucGen = gen; seen(f, 'pct'); return false; }
     if (txt === null) {
+      f.removeAttribute('data-wpct');
       if (!s) { return false; }
       var p = s.parentNode, prev = s.previousSibling; p.removeChild(s);
       if (prev && prev.nodeType === 3 && prev.nextSibling && prev.nextSibling.nodeType === 3) { prev.nodeValue += prev.nextSibling.nodeValue; p.removeChild(prev.nextSibling); }
       return true;
     }
-    if (s) { s.ucGen = gen; if (s.textContent !== txt) { s.textContent = txt; return true; } return false; }
+    if (s) { s.ucGen = gen; seen(f, 'pct'); if (s.textContent !== txt) { s.textContent = txt; s.setAttribute('data-cv', txt); return true; } return false; }
+    if (erased(f, 'pct')) { return false; }
     if (!n || n.nodeType !== 3 || !(m = word.exec(n.nodeValue))) { return false; }
-    var rest = n.splitText(m[0].length), sp = document.createElement('span');
-    sp.ucGen = gen; sp.className = 'uc-pct'; sp.setAttribute('contenteditable', 'false'); sp.textContent = txt;
-    rest.parentNode.insertBefore(sp, rest);
+    var rest = n.splitText(m[0].length);
+    rest.parentNode.insertBefore(mkMark('pct', txt), rest); seen(f, 'pct');
     return true;
   }
   var LAB = [
@@ -129,13 +138,13 @@
   function sufOf(f) { var n = f.nextSibling, x = n && n.nodeType === 3 ? n.nextSibling : null; return x && H.hasCls(x, 'uc-suf') ? x : null; }
   function setSuf(f, txt) {   /* " e N dia(s)" logo depois da palavra "semanas" que segue o campo; true = mudou o laudo */
     var s = sufOf(f), n = f.nextSibling, m;
-    if (s && kept(s)) { s.ucGen = gen; return false; }
-    if (txt === null) { if (s) { var p = s.parentNode, prev = s.previousSibling; p.removeChild(s); if (prev && prev.nextSibling && prev.nextSibling.nodeType === 3) { prev.nodeValue += prev.nextSibling.nodeValue; p.removeChild(prev.nextSibling); } return true; } return false; }
-    if (s) { s.ucGen = gen; if (s.textContent !== txt) { s.textContent = txt; return true; } return false; }
+    if (s && own(s)) { s.ucGen = gen; seen(f, 'suf'); return false; }
+    if (txt === null) { f.removeAttribute('data-wsuf'); if (s) { var p = s.parentNode, prev = s.previousSibling; p.removeChild(s); if (prev && prev.nextSibling && prev.nextSibling.nodeType === 3) { prev.nodeValue += prev.nextSibling.nodeValue; p.removeChild(prev.nextSibling); } return true; } return false; }
+    if (s) { s.ucGen = gen; seen(f, 'suf'); if (s.textContent !== txt) { s.textContent = txt; s.setAttribute('data-cv', txt); return true; } return false; }
+    if (erased(f, 'suf')) { return false; }
     if (!n || n.nodeType !== 3 || !(m = /^\s*semanas/i.exec(n.nodeValue))) { return false; }
-    var rest = n.splitText(m[0].length), sp = document.createElement('span');
-    sp.ucGen = gen; sp.className = 'uc-suf'; sp.setAttribute('contenteditable', 'false'); sp.textContent = txt;
-    rest.parentNode.insertBefore(sp, rest);
+    var rest = n.splitText(m[0].length);
+    rest.parentNode.insertBefore(mkMark('suf', txt), rest); seen(f, 'suf');
     return true;
   }
   function put(f, val, key, suf) {
@@ -184,7 +193,8 @@
       }
       /* trechos órfãos (campo apagado, bloco desfeito): remover */
       var sp = editor.querySelectorAll('.uc-pct, .uc-suf'), q;
-      for (q = sp.length - 1; q >= 0; q--) { if (sp[q].ucGen !== gen && !kept(sp[q])) { var pr = sp[q].previousSibling, par = sp[q].parentNode; par.removeChild(sp[q]);
+      for (q = sp.length - 1; q >= 0; q--) { if (sp[q].getAttribute('contenteditable') !== null) { sp[q].removeAttribute('contenteditable'); }   /* ZEN-10c: laudos/rascunhos antigos */
+        if (sp[q].ucGen !== gen && !own(sp[q])) { var pr = sp[q].previousSibling, par = sp[q].parentNode, of = fldOf(sp[q]); if (of) { of.removeAttribute('data-w' + (H.hasCls(sp[q], 'uc-pct') ? 'pct' : 'suf')); } par.removeChild(sp[q]);
         if (pr && pr.nodeType === 3 && pr.nextSibling && pr.nextSibling.nodeType === 3) { pr.nodeValue += pr.nextSibling.nodeValue; par.removeChild(pr.nextSibling); } changed = true; } }
       if (changed) {
         var ev;
