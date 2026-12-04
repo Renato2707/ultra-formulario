@@ -19,6 +19,7 @@
 | C7a | BI-RADS: nódulo adicionado pela calculadora em parágrafo próprio, com a linha em branco do laudo (só se o laudo separa parágrafos assim); a linha some se o nódulo for apagado | Corrigido; `c7a_test.py` 17/17. Testado só em Chromium automatizado |
 | Lote 1 | Doppler gemelar calcula por feto; histórico da calculadora livre; número da opção (teclado de cima e numérico); linhas críticas do banco reconhecidas ao colar (espaços/NBSP/acentos/campos) e marca não passa para texto colado/linha nova; laudo colado preservado (sem linha em branco no início, valores colados não recalculados); Doppler: `@@SUBSTITUI` não engole/pula as linhas de IP/IR e frases "Hipótese ..." vão para a Hipótese | Corrigido; `lote_test.py` 52/52, suíte 32/32 arquivos (1804 casos). Testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge** |
 | ZEN-9 | Hierarquia visual da lista da esquerda: escala única (14/13/12/11), cartões de mesma altura (prévia de 2 linhas fixas), um estilo comum e um estilo (padrão) (barra à esquerda + negrito) iguais em Frases, Hipóteses e Modelos, estados hover/selecionado/carregado/foco sem conflito (foco só no teclado) | Feito; `visual_test.py` 41/41, suíte 33/33 arquivos (1845 casos). Testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**. Pergunta aberta: inserir de novo a mesma frase (ou outra do mesmo grupo) acrescenta a linha abaixo em vez de trocar (desenho do `@@SUBSTITUI`, igual antes do PR #16); o usuário quer que a segunda inserção troque a primeira? |
+| ZEN-11 | Revisão completa: código morto removido, README com todos os arquivos e pastas e o propósito de cada um, LEIA-ME e ESTADO corrigidos; pendrive sem as pastas antigas `anterior-C7a`/`anterior-C9d` e sem temporários (movidos para os backups); três cópias iguais | Feito; suíte SUITE_C |
 | ZEN-10c | Depois de colar, tudo editável: marcas da calculadora (" e N dias", "(pNN)", "(abaixo do p5)") são texto comum (Backspace/Delete/digitar; editada ou apagada não volta enquanto o valor não muda); clique triplo seleciona a linha inteira; assinatura de 3 linhas entra como texto comum | Feito; `colar3_test.py` 22/22, suíte 36/36 arquivos, 1952 casos (c6f oscila numa rodada completa — 26/27 — e passa 27/27 sozinho, igual em main). Testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge** |
 | ZEN-9b | Cartões de frase em 2 linhas (título + 1 linha de prévia), selecionado não abre por extenso (texto inteiro só no balão ao apontar o mouse), cantos de 2 px em cartões/botões/calculadoras/painéis, menos recuo na lista, clique fora do campo de pesquisa recolhe todos os grupos | Feito; `visual_test.py` 55/55, suíte 35/35 arquivos com os bancos embutidos (com o banco real: os mesmos 14 casos [banco real] de c6o/c6p/c7a que já falham em main). Testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge** |
 | ZEN-10b | Revisão de críticas: linha crítica sem texto não conta nem aparece vazia; colar sobre/dentro de uma linha crítica não passa a marca para a primeira linha colada; linha reconhecida que começa com campo não ganha espaço no início; laudo gemelar colado reconhecido por feto | Feito; `colar2_test.py` 17 casos (20 com o banco real). Testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge** |
@@ -46,7 +47,7 @@
 ## Regras
 - Texto clínico do banco nunca é alterado pelo app.
 - ES5 estrito, sem dependências, funciona abrindo o `index.html` direto do
-  computador, menos de 1 MB; IE11 deve abrir (com recursos reduzidos).
+  computador, menos de 1 MB no que o navegador carrega (`index.html`, `css/`, `js/`: 0,54 MB); IE11 deve abrir (com recursos reduzidos).
 - Calculadoras (etapa C): as fórmulas e valores de referência **devem vir do
   médico responsável pelo projeto**; nada é inventado.
 - TI-RADS: baixa prioridade.
@@ -54,10 +55,9 @@
 - Repositório público: nada de banco, capturas ou dados de pacientes.
 
 ## Próximos passos
-- Testar no Edge as sessões de abas (C6n, C10, C10b, C10c) e a C11/C11b: até agora só testes automáticos em Chromium. O resto do app está em uso diário pelo Renato.
+- Testar no Edge: ZEN-9b (cartões em 2 linhas, balão, recolher), ZEN-10/10b/10c (colar laudo, revisão de críticas, editar depois de colar, clique triplo), as sessões de abas (C6n, C10, C10b, C10c) e a C11/C11b: até agora só testes automáticos em Chromium. O resto do app está em uso diário pelo Renato.
 - BI-RADS (C7): o Renato aprovar o texto proposto da seção MAMAS antes de ir ao banco (frase de nódulo com "BI-RADS-US *", legenda v2025, papila, LxAPxT).
-- Reconhecimento de laudo colado: só linhas iguais às do banco (com valores no lugar dos campos) viram campos; não há importação de arquivo (.doc/.pdf).
+- Reconhecimento de laudo colado: tolera recuo, marcadores, sinais, pontuação no fim, linhas divididas/juntas e marcas da calculadora (ZEN-10); linha cujo texto fixo foi reescrito continua texto comum. Não há importação de arquivo (.doc/.pdf).
 - RCP: o banco não tem linha; texto sugerido "- Relação cerebroplacentária (RCP): IP cerebral média / IP umbilical = *,* (p5 para * semanas: *,*)." (o médico decide se acrescenta).
-- IG pelo PFE: o banco não tem linha de saída; texto sugerido "Idade gestacional estimada pelo peso fetal: * semanas." (o médico decide se acrescenta).
 - Índice esplênico: o banco precisa ganhar as 3 medidas (C x L x E, em cm) na frase do índice para o cálculo funcionar; aguardando orientação do médico.
 - Etapa C (entregas 6 e 7: TI-RADS e o que mais for definido) quando as fórmulas forem enviadas; cada uma entra como módulo `UFCalc.register(...)`.

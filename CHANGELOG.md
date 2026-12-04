@@ -11,6 +11,16 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-zen11] ZEN-11: revisão completa do projeto, limpeza e README com todos os arquivos
+
+Pedido: escanear todas as pastas e arquivos (repositório e pasta do app no pendrive), corrigir erros, limpar o que não serve, pôr o nome e o propósito de cada arquivo num lugar só e sincronizar as três cópias.
+
+- **Revisão do repositório** (76 arquivos): todas as referências do `index.html` existem (1 CSS, 23 JS) e todo JS de `js/` é carregado; nenhum arquivo do repositório é inútil, então nenhum foi apagado do GitHub nem do Drive.
+- **Código morto removido**: o texto cru por extenso dentro de cada cartão de frase (`<div class="raw">`, sem uso desde a ZEN-9b: o texto inteiro vem do balão) e as regras CSS que só serviam a ele e à prévia de 2 linhas (`css/app.css`, `js/ui-nav.js`); funções nunca chamadas `joinList` (`js/ui-fields.js`), `selectionPlain` (`js/ui-import.js`) e `secFirstWords` (`js/ui-nav.js`).
+- **Documentos**: `README.md` reescrito com todos os arquivos e pastas (também os que só existem no pendrive) e para que serve cada um, em português simples; `LEIA-ME-frases.txt`: a dica "salvar do Word como texto" estava solta no fim de "Seções repetidas" e foi para "Dicas"; descrição do `test/c6g_test.py` estava copiada da `c6e` e foi corrigida; `docs/ESTADO-DO-PROJETO.md`: "Próximos passos" atualizado (colar já tolera diferenças desde a ZEN-10; a linha de IG pelo PFE já existe no banco; o que falta testar no Edge).
+- **Pendrive** (pasta do app): as pastas antigas `anterior-C7a` e `anterior-C9d` e 4 arquivos temporários vazios do navegador (`dados.json*.crswap`, de 20/11) saem da pasta do app e vão para `Trampo\Ultra-formulario (backups)\anterior-limpeza_<data>` (copiados e conferidos antes de sair). Banco, templates, `dados.json`, `configuracoes.json`, `rascunhos\` e `backups\` não são tocados.
+- **Tamanho**: o que o navegador carrega (`index.html` + `css/` + `js/`) tem 0,54 MB; a pasta inteira com `test/`, `CHANGELOG.md` e documentos tem 1,16 MB.
+
 ## [etapa-zen10c] ZEN-10c: editar livremente depois de colar (Backspace/Delete nas marcas da calculadora) e clique triplo na linha inteira — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 Queixa (laudo obstétrico colado no modelo de 2º/3º trimestre): Backspace em "e 2 dias " na linha da Hipótese não fazia nada; o clique triplo não selecionava a frase inteira.
