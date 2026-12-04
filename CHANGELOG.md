@@ -11,6 +11,17 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-zen9b] ZEN-9b: cartões de frase em 2 linhas, texto inteiro só ao apontar o mouse, cantos de 2 px, clique fora recolhe — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+Pedido: cartão de frase recolhido com no máximo duas linhas; selecionado não abre por extenso (texto só ao apontar o mouse); bordas minimamente arredondadas e cartões usando a largura do painel, sem recuo excessivo (botões, calculadoras e painéis idem); clicar fora do campo de pesquisa de frases recolhe tudo.
+
+- **Duas linhas** (`css/app.css`): título + 1 linha de prévia (antes título + 2 linhas). O cartão selecionado continua com as mesmas 2 linhas e a mesma altura (o texto cru por extenso não aparece mais dentro dele).
+- **Texto inteiro só no hover** (`js/ui-layout.js`): o balão que já existia ao apontar o mouse (`#phTip`) agora aparece também no cartão selecionado. Nenhum texto explicativo novo.
+- **Cantos e recuo** (`css/app.css`): todos os cantos arredondados passam a 2 px (cartões, cabeçalhos de grupo, botões, calculadoras, BI-RADS/TI-RADS, janela de diálogo, contadores); só o ponto redondo de status (50%) fica. Recuo menor: lista 4 px, corpo do grupo 4 px à esquerda (antes 16), cartão 6 px (antes 12 à esquerda e 30 à direita; os 30 px só aparecem no hover/selecionado, onde fica a seta de inserir). A barra do "(padrão)" continua igual e o texto começa no mesmo ponto em todos os cartões.
+- **Clique fora recolhe** (`js/ui-layout.js`, `js/ui-nav.js`): na lista de frases, um clique fora do campo de pesquisa e fora dos cartões/cabeçalhos (no laudo, nas calculadoras, no espaço vazio da lista) recolhe todos os grupos abertos; com pesquisa digitada também recolhe (digitar de novo volta a abrir os grupos encontrados). Clicar num cabeçalho ou cartão continua funcionando normalmente.
+- **Teste**: `test/visual_test.py` 41 → 55 casos (2 linhas; selecionado não abre; hover mostra o texto inteiro, também no selecionado; cantos de 2 px em toda a folha de estilos; recuo; clique fora recolhe com e sem pesquisa; cabeçalho e cartão não recolhem).
+- **Suíte**: 35/35 arquivos passam com os bancos embutidos. Com `UF_BANCO` (banco real do pendrive), 14 casos `[banco real]` de `c6o`, `c6p` e `c7a` falham igualmente em `main` antes desta mudança (o banco real mudou depois que esses casos foram escritos; nada a ver com esta rodada).
+
 ## [etapa-zen10b] ZEN-10b: revisão de críticas vazia e marca crítica passando para o laudo colado — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 Queixa (Edge, modelo "Obstétrica de 2º ou 3º Trimestre gemelar" com o laudo gemelar colado): ao clicar em Gerar abriu "Linhas críticas — revisão obrigatória" com a caixa vazia (só Confirmar / Editar / Remover) e o rodapé mostrava "1 crítica"; a linha que começa com lista ("Normoidramnia:") aparecia com espaço no início.
