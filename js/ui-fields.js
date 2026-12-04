@@ -414,7 +414,6 @@ UFUI.part('ui-fields', function (UI, R) {
     /* ---- C6h: multiple choice ?+[a|b|c]: ticks in the list, result "a, b e c" ---- */
     UI.popupSel = null;   /* ticked indices while a multi list is open (null = single list) */
   });
-  function joinList(a) { return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1]; }
   function isSem(t) { return /^\s*sem\b/i.test(t); }
   function multiVals(chip) { var v = chip.getAttribute('data-v'), o = [], i, a; if (v === null || v === '') { return o; } a = v.split(','); for (i = 0; i < a.length; i++) { o.push(parseInt(a[i], 10)); } return o; }
   function multiChipHtml(oj, sel, opts, keep) {   /* keep: the pasted order (otherwise the bank order) */

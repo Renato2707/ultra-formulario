@@ -182,7 +182,7 @@ UFUI.part('ui-nav', function (UI, R) {
           '">' +
           '<div class="ph1"><b>' + highlight(ph.title, q) + '</b>' + (meta ? '<span class="meta">' + highlight(meta, q) + '</span>' : '') +
           ((ph.critical && ph.critical.length) ? '<span class="wf" title="Contém linha crítica">&#9888;</span>' : '') + '</div>' +
-          '<div class="pb">' + highlight(ph.body, q) + '</div><div class="raw">' + rawHtml(c.src, q) + '</div>' +
+          '<div class="pb">' + highlight(ph.body, q) + '</div>' +
           '<span class="pins" data-insbtn="1" title="Inserir no laudo">&#8594;</span></button>';
       }
       if (!shown) { continue; }   /* C8: sem frases (seção vazia no banco, ou nada passou no filtro) não aparece; recolhida com frases continua */
@@ -272,15 +272,6 @@ UFUI.part('ui-nav', function (UI, R) {
     function addAll(t) { w = cleanWords(t); add(w); add(P.stripSides(w)); add(sigWords(w)); add(sigWords(P.stripSides(w))); }
     addAll(String(name).replace(/\//g, ' '));
     if (parts.length > 1) { for (i = 0; i < parts.length; i++) { addAll(parts[i]); } }
-    return out;
-  }
-  /* first significant word of each variant (e.g. AORTA ABDOMINAL GERAL -> AORTA) */
-  function secFirstWords(name) {
-    var v = secNameVariants(name), out = [], seen = {}, i, k, w;
-    for (i = 0; i < v.length; i++) {
-      for (k = 0; k < v[i].length; k++) { w = v[i][k]; if (!STOP[w] && w.length >= 3) { break; } w = null; }
-      if (w && !seen[w]) { seen[w] = 1; out.push([w]); }
-    }
     return out;
   }
   /* does the line start with the section name? 'head' (line is just the name) or 'para' */
