@@ -394,12 +394,6 @@ UFUI.part('ui-import', function (UI, R) {
       afterChange(false);
     });
   });
-  function selectionPlain() {
-    var sel = window.getSelection(); if (!sel.rangeCount) { return ''; }
-    var div = document.createElement('div'); div.appendChild(sel.getRangeAt(0).cloneContents());
-    var lines = textLines(div, '___'), i; for (i = 0; i < lines.length; i++) { lines[i] = normalize(lines[i]); }
-    return lines.join(S.settings.eol === 'lf' ? '\n' : '\r\n');
-  }
   /* copy/cut out of the report is blocked (critical-line review must not be bypassed): only the Copiar button copies */
   R(function () {
     COPY_MSG = 'Para copiar o laudo use o botão Copiar.';
