@@ -315,6 +315,15 @@ UFUI.part('ui-layout', function (UI, R) {
 
     /* editor */
     on(editor, 'keyup', function (e) { var k = e.keyCode; if ((k >= 33 && k <= 40) || k === 13 || k === 8 || k === 46 || k > 47) { S.userCaret = true; } saveRange(); afterChange(false); });
+    /* ZEN-10c: clique triplo seleciona a linha inteira, como num editor comum (o navegador parava num trecho não editável da linha) */
+    on(editor, 'click', function (e) {
+      if (e.detail !== 3 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) { return; }
+      var sel = window.getSelection(), n = e.target || e.srcElement, l, r;
+      if (n === editor && sel && sel.rangeCount) { n = sel.getRangeAt(0).startContainer; }
+      l = UI.lineOf(n);
+      if (!l || !sel || !editor.contains(l)) { return; }
+      r = document.createRange(); r.selectNodeContents(l); sel.removeAllRanges(); sel.addRange(r); saveRange();
+    });
     on(editor, 'mouseup', function (e) {
       S.userCaret = true; saveRange();
       /* D3c: a click anywhere on a blank field (also its very edges) selects the whole placeholder, so typing replaces it */
