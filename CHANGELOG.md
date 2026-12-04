@@ -11,6 +11,18 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-zen10c] ZEN-10c: editar livremente depois de colar (Backspace/Delete nas marcas da calculadora) e clique triplo na linha inteira — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+Queixa (laudo obstétrico colado no modelo de 2º/3º trimestre): Backspace em "e 2 dias " na linha da Hipótese não fazia nada; o clique triplo não selecionava a frase inteira.
+
+- **Causa** (reproduzida no Chromium com clique e teclas reais): as marcas escritas pela calculadora ou trazidas pela colagem (" e 2 dias", " (p50)", " (abaixo do p5)") eram trechos `contenteditable=false`. O clique em cima delas punha o cursor dentro de um trecho não editável, onde Backspace/Delete não fazem nada; e o clique triplo do navegador para na borda desse trecho (selecionava só "Biometria ... 36 semanas" ou só " e 2 dias").
+- **Correção** (`js/calc-bio.js`, `js/calc-dop.js`, `js/ui-import.js`): as marcas viram texto comum, editável letra a letra (Backspace, Delete, digitar). A calculadora guarda o que escreveu (`data-cv`); se o médico edita a marca, ela fica como ele escreveu; se apaga a marca inteira, ela não volta enquanto o valor do campo for o mesmo (volta com o novo cálculo quando a medida muda). Marcas não editáveis de rascunhos antigos viram texto editável ao abrir.
+- **Clique triplo** (`js/ui-layout.js`): seleciona sempre a linha inteira, como num editor comum, também em linhas com uma escolha ainda não feita (que continua um bloco não editável).
+- **Assinatura** (3 linhas: nome, CRM, RQE): entra como texto comum, sem campos, e não muda o reconhecimento das outras linhas (o mesmo número de linhas com campos com e sem ela). Nenhuma mudança necessária.
+- Sem mudança nas fórmulas, no banco ou nos modelos.
+- **Teste**: `test/colar3_test.py` (22 casos, banco genérico e assinatura fictícia; clique, clique triplo, Backspace e Delete reais).
+- **Suíte**: 36/36 arquivos, 1952 casos com os bancos embutidos (`c6f` oscila numa rodada completa e passa 27/27 sozinho, como em `main`).
+
 ## [etapa-zen9b] ZEN-9b: cartões de frase em 2 linhas, texto inteiro só ao apontar o mouse, cantos de 2 px, clique fora recolhe — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 Pedido: cartão de frase recolhido com no máximo duas linhas; selecionado não abre por extenso (texto só ao apontar o mouse); bordas minimamente arredondadas e cartões usando a largura do painel, sem recuo excessivo (botões, calculadoras e painéis idem); clicar fora do campo de pesquisa de frases recolhe tudo.
