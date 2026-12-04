@@ -186,7 +186,7 @@ UFUI.part('ui-nav', function (UI, R) {
           '<span class="pins" data-insbtn="1" title="Inserir no laudo">&#8594;</span></button>';
       }
       if (!shown) { continue; }   /* C8: sem frases (seção vazia no banco, ou nada passou no filtro) não aparece; recolhida com frases continua */
-      var open = q ? true : !!S.openSecs[s.key];
+      var open = q && !S.qFold ? true : !!S.openSecs[s.key];   /* ZEN-9b: a pesquisa abre tudo até um clique fora recolher (qFold) */
       html += '<div class="sec' + (open ? ' open' : '') + (open && S.animSec === s.key ? ' sec-anim' : '') + '"><button type="button" class="card" data-sec="' + esc(s.key) + '" aria-expanded="' + open + '" title="' + esc(s.name) + '">' +
         '<span class="arr">' + (open ? '&#9662;' : '&#9656;') + '</span><span class="ct">' + esc(sentenceCase(s.name)) + (s.org ? '<span class="org"> \u00b7 ' + esc(s.org) + '</span>' : '') + '</span><span class="n">' +
         (s.cards.length ? (q ? shown + '/' : '') + s.cards.length : '') + '</span></button>';
