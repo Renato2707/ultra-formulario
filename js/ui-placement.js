@@ -12,7 +12,8 @@ UFUI.part('ui-placement', function (UI, R) {
   UI.anchorHits = anchorHits; UI.placeChain = placeChain; UI.directiveRule = directiveRule;
   UI.insertAlways = insertAlways; UI.edText = edText; UI.edHtml = edHtml; UI.undoInsert = undoInsert;
   UI.insertCard = insertCard; UI.secToTop = secToTop; UI.renderAll = renderAll; UI.editorLines = editorLines;
-  UI.isHypEl = isHypEl; UI.cgIdx = cgIdx; UI.syncHypotheses = syncHypotheses;   /* usadas por outros arquivos */
+  UI.isHypEl = isHypEl; UI.cgIdx = cgIdx; UI.syncHypotheses = syncHypotheses;
+  UI.staleHyp = staleHyp;   /* t26u */   /* usadas por outros arquivos */
 
   /* ================= PLACEMENT RULES (special cases) =================
      There are NO built-in rules: every special placement comes from the bank txt
@@ -336,10 +337,20 @@ UFUI.part('ui-placement', function (UI, R) {
     w.scrollTop = top;
     afterChange(true);
   }
+  /* t26u: an emptied phrase line the caret has left (its hypothesis is still shown) */
+  function staleHyp() {
+    var src = qsa(editor, '[data-hyp]'), sl = window.getSelection(), cur = null, j;
+    if (!qsa(editor, '.hypl').length) { return false; }
+    if (sl && sl.rangeCount && editor.contains(sl.anchorNode)) { cur = lineOf(sl.anchorNode); }
+    for (j = 0; j < src.length; j++) { if (src[j] !== cur && !isHypEl(src[j]) && !src[j].querySelector('div,p') && trim(lineText(src[j])) === '') { return true; } }
+    return false;
+  }
   /* drop automatic hypothesis lines whose phrase is no longer in the report */
   function syncHypotheses() {
-    var l = qsa(editor, '.hypl'), i, j, used = {}, src = qsa(editor, '[data-hyp]');
-    for (j = 0; j < src.length; j++) { if (!src[j].querySelector('div,p') && !isHypEl(src[j]) && trim(lineText(src[j])) !== '') { used[src[j].getAttribute('data-hyp')] = 1; } }
+    var l = qsa(editor, '.hypl'), i, j, used = {}, src = qsa(editor, '[data-hyp]'), sl = window.getSelection(), cur = null;
+    /* t26u: the phrase line being rewritten (its text erased, the caret still in it) is still the phrase: keep its hypothesis */
+    if (sl && sl.rangeCount && editor.contains(sl.anchorNode)) { cur = lineOf(sl.anchorNode); }
+    for (j = 0; j < src.length; j++) { if (!src[j].querySelector('div,p') && !isHypEl(src[j]) && (trim(lineText(src[j])) !== '' || src[j] === cur)) { used[src[j].getAttribute('data-hyp')] = 1; } }
     for (i = 0; i < l.length; i++) {
       var h = l[i].getAttribute('data-h');
       if (!used[h] && trim(lineText(l[i])) === h && l[i].parentNode && !l[i].querySelector('div,p')) { l[i].parentNode.removeChild(l[i]); }
