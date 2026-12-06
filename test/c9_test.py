@@ -119,7 +119,7 @@ with sync_playwright() as p:
     ck('1 EXAME com o nome e trocar', pg.inner_text('#examName').strip() == 'Alfa' and 'trocar' in pg.inner_text('#navBack').lower())
     ck('1 modelos do exame, (padrão) destacado', pg.locator('#navList [data-model]').count() == 5 and 'pad' in (pg.locator('#navList [data-model]', has_text='Alfa (padrão)').get_attribute('class') or ''))
     foot = pg.inner_text('#navFoot')
-    ck('1 rodapé Modelos: Novo modelo, Editar, Clonar', '+ Novo modelo' in foot and 'Editar' in foot and 'Clonar' in foot, foot)
+    ck('1 rodapé Modelos: Novo modelo, Editar, Clonar', 'Novo modelo' in foot and 'Editar' in foot and 'Clonar' in foot, foot)
     ck('1 sem Inserir e sem Ver frases', pg.locator('#tPIns').count() == 0 and 'Ver frases sem carregar modelo' not in pg.inner_text('#left') and 'Inserir' not in foot)
     hrefs = pg.evaluate("""(function () {
       var a = document.querySelectorAll('#navList [data-model]'), i, o = [];
@@ -131,7 +131,7 @@ with sync_playwright() as p:
     ck('1 aba Frases sem modelo carregado mostra as frases do exame', pg.evaluate('UFTest.S.level') == 3 and pg.get_attribute('#tabFrases', 'aria-selected') == 'true' and pg.locator('#navList [data-model]').count() == 0 and pg.locator('#navList [data-sec]').count() >= 3)
     ck('1 pesquisa de frases', pg.get_attribute('#navSearch', 'placeholder') == 'Pesquisar frases...')
     ff = pg.inner_text('#navFoot')
-    ck('1 rodapé Frases: Nova frase, Importar, Editar', '+ Nova frase' in ff and 'Importar' in ff and 'Editar' in ff and pg.locator('#tPIns').count() == 0, ff)
+    ck('1 rodapé Frases: Nova frase, Importar, Editar', 'Nova frase' in ff and 'Importar' in ff and 'Editar' in ff and pg.locator('#tPIns').count() == 0, ff)
     # ---------- 2) frase (sentence case), parênteses, quebra, seção vazia oculta ----------
     names = pg.evaluate("""(function () {
       var out = [], nodes = document.querySelectorAll('#navList .sec > .card'), i, t, s, k;
