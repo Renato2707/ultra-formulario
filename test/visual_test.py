@@ -197,6 +197,19 @@ with sync_playwright() as p:
     ck('t26u: painel estreito: continuam três botões iguais numa linha só', len(nt) == 3 and len(uniq([x['w'] for x in nt])) == 1 and len(uniq([x['top'] for x in nt])) == 1, nt)
     cw = pg.evaluate("[].map.call(document.querySelectorAll('#navList .card .ct, #navList .pcard .ph1 b, #right .uc-h'), function (e) { return getComputedStyle(e).fontWeight; })")
     ck('t26u: nenhum cartão em negrito (inclusive os padrão)', len(cw) > 0 and uniq(cw) == ['400'], uniq(cw))
+    # t27u: engrenagem desenhada; janela de Configurações no mesmo padrão de botões
+    ck('t27u: botão Configurações com engrenagem desenhada (sem o caractere ⚙)', pg.evaluate("!!document.querySelector('#btnSettings .gear i')") and '⚙' not in pg.evaluate("document.getElementById('btnSettings').textContent"), pg.evaluate("document.getElementById('btnSettings').innerHTML"))
+    gs = pg.evaluate("""() => { var e = document.getElementById('btnSettings'), s = getComputedStyle(e), r = e.getBoundingClientRect(), g = e.querySelector('.gear');
+      return { h: Math.round(r.height), w: Math.round(r.width), br: s.borderTopLeftRadius, bw: s.borderTopWidth, bc: s.borderTopColor, fw: s.fontWeight, gw: g ? Math.round(g.getBoundingClientRect().width) : 0, gh: g ? Math.round(g.getBoundingClientRect().height) : 0 }; }""")
+    ck('t27u: Configurações é um quadrado 30x30, canto 4px, borda visível, sem negrito', gs['h'] == 30 and gs['w'] == 30 and gs['br'] == '4px' and gs['bw'] == '1px' and gs['bc'] != 'rgba(0, 0, 0, 0)' and gs['fw'] == '400' and gs['gw'] == 14 and gs['gh'] == 14, gs)
+    pg.click('#btnSettings'); pg.wait_for_timeout(400)
+    mb = pg.evaluate("""() => [].map.call(document.querySelectorAll('#modal button, #modal .btn, #modalX'), function (e) { var s = getComputedStyle(e), r = e.getBoundingClientRect();
+      return { id: e.id || e.className, h: Math.round(r.height), w: Math.round(r.width), vis: r.width > 0, fs: s.fontSize, fw: s.fontWeight, br: s.borderTopLeftRadius, bw: s.borderTopWidth, bc: s.borderTopColor }; }).filter(function (x) { return x.vis; })""")
+    mx = [x for x in mb if x['id'] == 'modalX']
+    ck('t27u: fechar da janela Configurações é 30x30 com borda visível', len(mx) == 1 and mx[0]['h'] == 30 and mx[0]['w'] == 30 and mx[0]['br'] == '4px' and mx[0]['bw'] == '1px' and mx[0]['bc'] != 'rgba(0, 0, 0, 0)', mx)
+    bodybt = [x for x in mb if x['id'] != 'modalX']
+    ck('t27u: botões dentro de Configurações com 30px, letra 13px, canto 4px, sem negrito', len(bodybt) >= 4 and uniq([x['h'] for x in bodybt]) == [30] and uniq([x['fs'] for x in bodybt]) == ['13px'] and uniq([x['br'] for x in bodybt]) == ['4px'] and uniq([x['fw'] for x in bodybt]) == ['400'], bodybt)
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     ck('sem erros no console', not ERR, ERR)
     b.close()
 print('%d/%d passed' % (sum(R), len(R))); sys.exit(0 if all(R) else 1)
