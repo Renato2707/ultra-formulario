@@ -15,7 +15,7 @@ UFUI.part('ui-layout', function (UI, R) {
       allIssues, interText, recognizeText;   /* de outros arquivos ui-*.js (ligados abaixo) */
   /* estado compartilhado entre arquivos: UI.popupSel */
   UI.applyLayout = applyLayout; UI.loadBankFile = loadBankFile; UI.defaultModelOf = defaultModelOf;
-  UI.wholeField = wholeField; UI.fieldInner = fieldInner;   /* usadas por outros arquivos */
+  UI.wholeField = wholeField; UI.fieldInner = fieldInner; UI.fitTools = fitTools;   /* usadas por outros arquivos */
 
   /* ================= layout: column widths, right panel ================= */
   function applyLayout() {
@@ -27,6 +27,15 @@ UFUI.part('ui-layout', function (UI, R) {
     if (st.rightCollapsed) { addCls(r, 'collapsed'); r.style.width = ''; } else { rmCls(r, 'collapsed'); r.style.width = st.rightW + 'px'; }
     $('rightToggle').innerHTML = st.rightCollapsed ? '&#8249;' : '&#8250;';
     $('splitR').style.display = st.rightCollapsed ? 'none' : '';
+    fitTools();
+  }
+  /* t26u: rodapé com três botões iguais; num painel estreito os ícones saem para o texto caber */
+  function fitTools() {
+    var t = $('navTools'), b, i, over = false; if (!t) { return; }
+    rmCls(t, 'tight'); if (!t.offsetWidth) { return; }
+    b = t.getElementsByTagName('button');
+    for (i = 0; i < b.length; i++) { if (b[i].scrollWidth > b[i].clientWidth + 1) { over = true; } }
+    if (over) { addCls(t, 'tight'); }
   }
   function readBankFile(f, cb) {
     function read(enc, next) { var fr = new FileReader(); fr.onload = function () { next(fr.result); }; fr.readAsText(f, enc); }
@@ -234,16 +243,16 @@ UFUI.part('ui-layout', function (UI, R) {
     on(navList, 'mouseleave', function () { phTip.style.display = 'none'; tipFor = null; });
     on(navList, 'scroll', function () { phTip.style.display = 'none'; tipFor = null; });
     on(navList, 'mousedown', function () { phTip.style.display = 'none'; tipFor = null; rmCls(document.body, 'usekbd'); });   /* ZEN-9: anel de foco só no teclado */
-    /* ZEN-9b: clique fora do campo de pesquisa (e fora dos cartões da lista) recolhe todos os grupos de frases abertos */
+    /* ZEN-9b: clique fora do campo de pesquisa (e fora dos cartões da lista) recolhe todos os grupos de frases abertos.
+       t26u: com uma pesquisa ativa os grupos com resultado ficam abertos (os cartões achados à vista); recolhe ao limpar a pesquisa */
     on(document, 'mousedown', function (e) {
-      if (S.level !== 3) { return; }
+      if (S.level !== 3 || trim($('navSearch').value)) { return; }
       var t = e.target, sb = $('navSearch').parentNode, k, any = false;
       if (sb && (t === sb || sb.contains(t))) { return; }
       if (navList.contains(t) && navCard(t)) { return; }
       for (k in S.openSecs) { if (S.openSecs.hasOwnProperty(k) && S.openSecs[k]) { any = true; } }
-      if (trim($('navSearch').value) && !S.qFold) { any = true; }
       if (!any) { return; }
-      S.openSecs = {}; if (trim($('navSearch').value)) { S.qFold = true; }
+      S.openSecs = {};
       phTip.style.display = 'none'; tipFor = null;
       renderNav(true);
     });
@@ -272,9 +281,9 @@ UFUI.part('ui-layout', function (UI, R) {
       if (k === 27) { e.preventDefault(); e.stopPropagation(); if (this.value) { clearNavSearch(); } else { navBack(); } return; }
       /* C6e: Backspace in the search box only edits the text (it used to go back to the templates when empty) */
     });
-    on($('navSearch'), 'input', function () { S.navSearch[S.level - 1] = this.value; S.qFold = false; saveSearch(); renderNav(); });
+    on($('navSearch'), 'input', function () { S.navSearch[S.level - 1] = this.value; if (!trim(this.value)) { S.openSecs = {}; } saveSearch(); renderNav(); });
   });
-  function clearNavSearch() { var si = $('navSearch'); si.value = ''; S.navSearch[S.level - 1] = ''; saveSearch(); renderNav(); si.focus(); }
+  function clearNavSearch() { var si = $('navSearch'); si.value = ''; S.navSearch[S.level - 1] = ''; S.openSecs = {}; saveSearch(); renderNav(); si.focus(); }
   R(function () {
     on($('navSearchX'), 'mousedown', function (e) { e.preventDefault(); });
     on($('navSearchX'), 'click', clearNavSearch);
@@ -330,6 +339,7 @@ UFUI.part('ui-layout', function (UI, R) {
       var x = e.clientX, y = e.clientY;
       setTimeout(function () {
         var sel = window.getSelection(), r, n, k, c = [], i, f, rc;
+        if (UI.staleHyp()) { afterChange(false); }   /* t26u: left an emptied phrase line: its hypothesis goes */
         if (!sel || !sel.rangeCount || !sel.isCollapsed) { return; }
         r = sel.getRangeAt(0); n = r.startContainer;
         if (n.nodeType === 3) { c.push(n.parentNode); if (r.startOffset === 0) { c.push(n.previousSibling); } if (r.startOffset === n.nodeValue.length) { c.push(n.nextSibling); } }

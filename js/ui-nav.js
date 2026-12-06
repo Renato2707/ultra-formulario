@@ -27,8 +27,9 @@ UFUI.part('ui-nav', function (UI, R) {
   }
   function toolsHtml() {
     function b(id, label, t) { return '<button type="button" class="btn btn-sm" id="' + id + '" title="' + t + '">' + label + '</button>'; }
-    if (S.level === 2) { return b('tMAdd', '+ Novo modelo', 'Adicionar modelo') + b('tMEdit', 'Editar', 'Editar modelo selecionado') + b('tMClone', 'Clonar', 'Clonar modelo selecionado'); }
-    if (S.level === 3) { return b('tPAdd', '+ Nova frase', 'Adicionar frase') + b('tPImp', '&#8681; Importar', 'Importar frases') + b('tPEdit', '&#9998; Editar', 'Editar frase selecionada'); }
+    function i(g) { return '<span class="bi" aria-hidden="true">' + g + '</span> '; }   /* t26u: o mesmo ícone em caixa fixa nos três botões */
+    if (S.level === 2) { return b('tMAdd', i('+') + 'Novo modelo', 'Adicionar modelo') + b('tMEdit', i('&#9998;') + 'Editar', 'Editar modelo selecionado') + b('tMClone', i('&#10064;') + 'Clonar', 'Clonar modelo selecionado'); }
+    if (S.level === 3) { return b('tPAdd', i('+') + 'Nova frase', 'Adicionar frase') + b('tPImp', i('&#8595;') + 'Importar', 'Importar frases') + b('tPEdit', i('&#9998;') + 'Editar', 'Editar frase selecionada'); }
     return '';
   }
   function loadedModel() { return S.activeModelId ? getModel(S.activeModelId) : null; }
@@ -69,7 +70,7 @@ UFUI.part('ui-nav', function (UI, R) {
     if (noBank) { return; }
     if (S.level > 1 && !S.navExam) { S.level = 1; }
     syncExamChrome();
-    $('navTools').innerHTML = toolsHtml();
+    $('navTools').innerHTML = toolsHtml(); if (UI.fitTools) { UI.fitTools(); }
     var si = $('navSearch');
     si.setAttribute('placeholder', PLACE[S.level]);
     if (si.value !== S.navSearch[S.level - 1]) { si.value = S.navSearch[S.level - 1]; }
@@ -186,7 +187,7 @@ UFUI.part('ui-nav', function (UI, R) {
           '<span class="pins" data-insbtn="1" title="Inserir no laudo">&#8594;</span></button>';
       }
       if (!shown) { continue; }   /* C8: sem frases (seção vazia no banco, ou nada passou no filtro) não aparece; recolhida com frases continua */
-      var open = q && !S.qFold ? true : !!S.openSecs[s.key];   /* ZEN-9b: a pesquisa abre tudo até um clique fora recolher (qFold) */
+      var open = q ? true : !!S.openSecs[s.key];   /* t26u: durante a pesquisa os grupos com resultado ficam sempre abertos */
       html += '<div class="sec' + (open ? ' open' : '') + (open && S.animSec === s.key ? ' sec-anim' : '') + '"><button type="button" class="card" data-sec="' + esc(s.key) + '" aria-expanded="' + open + '" title="' + esc(s.name) + '">' +
         '<span class="arr">' + (open ? '&#9662;' : '&#9656;') + '</span><span class="ct">' + esc(sentenceCase(s.name)) + (s.org ? '<span class="org"> \u00b7 ' + esc(s.org) + '</span>' : '') + '</span><span class="n">' +
         (s.cards.length ? (q ? shown + '/' : '') + s.cards.length : '') + '</span></button>';
