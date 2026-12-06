@@ -125,10 +125,11 @@ do `LEIA-ME-frases.txt` e os bancos dos testes são genéricos.
 | `test/d3b_test.py` | D3b: editor do banco mantém o final de linha. |
 | `test/d3c_test.py` | D3c: clique no campo em branco seleciona o campo inteiro. |
 | `test/lote_test.py` | Lote: Doppler gemelar, histórico da calculadora, número da opção, colar. |
-| `test/visual_test.py` | ZEN-9/9b: aparência da lista da esquerda (cartões, alturas, cantos, recolher). |
+| `test/visual_test.py` | ZEN-9/9b/t26u: aparência da lista da esquerda (cartões, alturas, cantos, recolher) e padrão único dos botões. |
 | `test/colar_test.py` | ZEN-10: colar um laudo reconhece as linhas mesmo com diferenças de formato. |
 | `test/colar2_test.py` | ZEN-10b: revisão de críticas e laudo gemelar colado. |
 | `test/colar3_test.py` | ZEN-10c: editar depois de colar (Backspace, Delete, clique triplo, assinatura). |
+| `test/t26u_test.py` | t26u: hipótese continua ao reescrever a frase, pesquisa com grupos abertos, banco em MAIÚSCULAS × Inicial maiúscula. |
 
 ### Só no pendrive (nunca no GitHub público)
 | Nome | Para que serve |
