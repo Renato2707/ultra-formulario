@@ -130,6 +130,7 @@ do `LEIA-ME-frases.txt` e os bancos dos testes são genéricos.
 | `test/colar2_test.py` | ZEN-10b: revisão de críticas e laudo gemelar colado. |
 | `test/colar3_test.py` | ZEN-10c: editar depois de colar (Backspace, Delete, clique triplo, assinatura). |
 | `test/t26u_test.py` | t26u: hipótese continua ao reescrever a frase, pesquisa com grupos abertos, banco em MAIÚSCULAS × Inicial maiúscula. |
+| `test/t27u_test.py` | t27u: título do relatório em MAIÚSCULAS no laudo; colar continua reconhecendo os campos. |
 
 ### Só no pendrive (nunca no GitHub público)
 | Nome | Para que serve |

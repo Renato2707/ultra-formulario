@@ -11,6 +11,15 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t27u] t27u: engrenagem das configurações desenhada no padrão dos outros botões; títulos dos relatórios de volta em MAIÚSCULAS — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+Pedido: o botão de configurações “não mexeu” (t26u); os títulos dos relatórios devem ficar em maiúsculas (`@@EXAME_FULL` e a 1ª linha de cada `@@TEMPLATE`).
+
+- **Botão Configurações** (`index.html`, `css/app.css`): a caixa já estava no padrão (30×30, borda, canto 4 px) — a cópia do pendrive era a de `main`. O que não tinha mudado era o ícone: continuava o caractere ⚙, que muda de cara conforme a fonte (no Edge do Windows costuma virar emoji). A engrenagem passou a ser desenhada em CSS, como as setas, nítida em qualquer fonte. O fechar da janela (×) e os botões de dentro das Configurações (que estavam com 34 px e o × sem borda) ficam no mesmo padrão de 30 px, borda e canto 4 px.
+- **Banco de frases** (fora do repositório): 81 linhas restauradas do original de antes da conversão (29 `@@EXAME_FULL` e 52 títulos de template, inclusive o exemplo do cabeçalho). 1 título que no original já estava em “Inicial maiúscula” foi posto em maiúsculas e listado no relatório: linha 10, o exemplo “Título do segundo template” → “TÍTULO DO SEGUNDO TEMPLATE”. O resto do banco permanece em Inicial maiúscula; `@@EXAME` (nome curto) não muda. O app mostra o título como está no banco; colar um laudo antigo continua reconhecendo os campos (`test/t27u_test.py`).
+- **Testes**: `test/t27u_test.py` novo; `test/visual_test.py` confere a engrenagem desenhada e os botões da janela.
+- **Suíte**: 38/38 arquivos, 1990 casos (Chromium automatizado, bancos embutidos); colocação do banco real idêntica à do banco anterior (`placement_test.py`, 422 frases).
+
 ## [etapa-t26u] t26u: hipótese não some ao reescrever a frase, pesquisa mostra as frases, visual unificado e banco em "Inicial maiúscula" — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 Pedido em 11 itens (hipótese sumindo, frase da pesquisa escondida, cantos, rodapé assimétrico, setas, configurações, banco em maiúsculas, negrito dos cartões, botão Limpar da calculadora, botões de alinhamento, "tá tudo feio").
