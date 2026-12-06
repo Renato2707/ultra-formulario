@@ -93,7 +93,7 @@ with sync_playwright() as p:
         ck(label + ': há cartões (padrão) e comuns, incluindo Hipótese', len(pads) == 3 and len(norm) == 6, (len(pads), len(norm)))
         ck(label + ': um só estilo comum (fundo, borda, margem, sombra iguais em todos)', len(set((c['bg'], c['bt'], c['btc'], c['mt'], c['mb'], c['sh'], c['fw']) for c in norm)) == 1, norm[:2])
         ck(label + ': um só estilo (padrão), igual nas listas de frase e de Hipótese', len(set((c['bg'], c['bl'], c['blc'], c['bt'], c['btc'], c['mt'], c['mb'], c['sh'], c['fw']) for c in pads)) == 1, pads[:2])
-        ck(label + ': (padrão) = mesma cor de fundo/margem/sombra do comum, só barra à esquerda + negrito', pads[0]['bg'] == norm[0]['bg'] and pads[0]['mt'] == norm[0]['mt'] and pads[0]['mb'] == norm[0]['mb'] and pads[0]['sh'] == norm[0]['sh'] and pads[0]['bl'] == '4px' and norm[0]['bl'] == '1px' and pads[0]['fw'] == '700' and norm[0]['fw'] == '400', (pads[0], norm[0]))
+        ck(label + ': (padrão) = mesma cor de fundo/margem/sombra do comum, só a barra à esquerda (t26u: sem negrito)', pads[0]['bg'] == norm[0]['bg'] and pads[0]['mt'] == norm[0]['mt'] and pads[0]['mb'] == norm[0]['mb'] and pads[0]['sh'] == norm[0]['sh'] and pads[0]['bl'] == '4px' and norm[0]['bl'] == '1px' and pads[0]['fw'] == '400' and norm[0]['fw'] == '400', (pads[0], norm[0]))
         ck(label + ': o texto começa no mesmo ponto em todos os cartões (barra não desloca)', len(uniq([round(c['tx']) for c in cs])) == 1, uniq([c['tx'] for c in cs]))
         ck(label + ': margem igual entre todos (sem espaço extra em volta do padrão)', uniq([c['mt'] for c in cs]) == ['0px'] and uniq([c['mb'] for c in cs]) == ['6px'], (uniq([c['mt'] for c in cs]), uniq([c['mb'] for c in cs])))
         # estados
@@ -130,9 +130,9 @@ with sync_playwright() as p:
     pg.locator('#navList .pcard').nth(3).hover(); pg.wait_for_timeout(200)
     ck('ZEN-9b: hover em outro cartão também mostra o texto inteiro', pg.evaluate("document.getElementById('phTip').style.display") == 'block')
     rad = pg.evaluate("(function(){var q=['#navList .pcard','#navList .sec > .card','button','.uc-sec','.uc-calc','.pill'],o={},i,e;for(i=0;i<q.length;i++){e=document.querySelector(q[i]);if(e){o[q[i]]=getComputedStyle(e).borderTopLeftRadius}}return o})()")
-    ck('ZEN-9b: cantos minimamente arredondados (2 px) em cartões, botões, calculadoras e painéis', all(v in ('2px', '0px') for v in rad.values()) and rad.get('#navList .pcard') == '2px' and rad.get('.uc-sec') == '2px', rad)
-    big = pg.evaluate("(function(){var r=[],l=document.styleSheets,i,j,c;for(i=0;i<l.length;i++){try{c=l[i].cssRules}catch(x){continue}for(j=0;j<c.length;j++){var m=/border-radius:\\s*([^;]+)/.exec(c[j].cssText||'');if(m&&/([3-9]|\\d\\d)px/.test(m[1]))r.push(c[j].selectorText+' '+m[1])}}return r})()")
-    ck('ZEN-9b: nenhum canto acima de 2 px na folha de estilos (só o ponto redondo de 50%)', big == [], big)
+    ck('t26u: cantos de 4 px (um valor só) em cartões, botões, calculadoras e painéis', all(v in ('4px', '0px') for v in rad.values()) and rad.get('#navList .pcard') == '4px' and rad.get('.uc-sec') == '4px' and rad.get('button') == '4px', rad)
+    big = pg.evaluate("(function(){var r=[],l=document.styleSheets,i,j,c;for(i=0;i<l.length;i++){try{c=l[i].cssRules}catch(x){continue}for(j=0;j<c.length;j++){var m=/border-radius:\\s*([^;]+)/.exec(c[j].cssText||'');if(m&&/([5-9]|\\d\\d)px/.test(m[1]))r.push(c[j].selectorText+' '+m[1])}}return r})()")
+    ck('t26u: nenhum canto acima de 4 px na folha de estilos (só o ponto redondo de 50%)', big == [], big)
     ind = pg.evaluate("(function(){var c=document.querySelector('#navList .pcard'),l=document.getElementById('navList'),a=c.getBoundingClientRect(),b=l.getBoundingClientRect();return {left:a.left-b.left,right:b.right-a.right,w:a.width,lw:b.width}})()")
     ck('ZEN-9b: cartão usa a largura do painel (recuo total de no máximo 10 px de cada lado)', ind['left'] <= 10 and ind['right'] <= 22, ind)
     nopen = "document.querySelectorAll('#navList .sec.open').length"
@@ -146,7 +146,9 @@ with sync_playwright() as p:
     pg.locator('#navSearch').click(); pg.wait_for_timeout(150)
     ck('ZEN-9b: clicar no próprio campo de pesquisa não recolhe', o2 > 1 and pg.evaluate(nopen) == o2, (o2, pg.evaluate(nopen)))
     pg.mouse.click(700, 300); pg.wait_for_timeout(250)
-    ck('ZEN-9b: com pesquisa digitada, clique fora também recolhe tudo', pg.evaluate(nopen) == 0)
+    ck('t26u: com pesquisa digitada, clique fora mantém abertos os grupos com resultado (cartões à vista)', pg.evaluate(nopen) == o2 and pg.locator('#navList .pcard').count() > 0, (o2, pg.evaluate(nopen)))
+    pg.click('#navSearchX'); pg.wait_for_timeout(300)
+    ck('t26u: limpar a pesquisa recolhe tudo', pg.evaluate(nopen) == 0, pg.evaluate(nopen))
     pg.locator('#navSearch').click(); pg.keyboard.type('b'); pg.wait_for_timeout(400)
     ck('ZEN-9b: digitar de novo na pesquisa volta a abrir os grupos encontrados', pg.evaluate(nopen) > 0)
     pg.close()
@@ -166,9 +168,35 @@ with sync_playwright() as p:
     pg.locator('#left').get_by_text('Modelos', exact=True).first.click(); pg.wait_for_timeout(300)
     md = pg.evaluate('''() => [].map.call(document.querySelectorAll('#navList .card'), function (c) { var s = getComputedStyle(c), t = getComputedStyle(c.querySelector('.ct')); return { t: c.querySelector('.ct').textContent.slice(0, 20), h: c.offsetHeight, fs: parseFloat(t.fontSize), fw: t.fontWeight, pad: /\\bpad\\b/.test(c.className), mt: s.marginTop, mb: s.marginBottom, sh: s.boxShadow, bl: s.borderLeftWidth, th: c.querySelector('.ct').offsetHeight }; })''')
     ck('Modelos: 3 cartões, mesma altura (mesmo o de nome comprido) e título de 13px em 1 linha', len(md) == 3 and len(uniq([m['h'] for m in md])) == 1 and uniq([m['fs'] for m in md]) == [13.0] and uniq([m['th'] for m in md]) == [18], md)
-    ck('Modelos: (padrão) com barra + negrito; comum sem barra e sem negrito; mesma margem/sombra', [m['fw'] for m in md if m['pad']] == ['700'] and uniq([m['fw'] for m in md if not m['pad']]) == ['400'] and uniq([m['mt'] for m in md]) == ['0px'] and uniq([m['mb'] for m in md]) == ['6px'] and len(uniq([m['sh'] for m in md])) == 1, md)
+    ck('Modelos: (padrão) com barra e sem negrito (t26u); comum sem barra e sem negrito; mesma margem/sombra', [m['fw'] for m in md if m['pad']] == ['400'] and uniq([m['fw'] for m in md if not m['pad']]) == ['400'] and uniq([m['mt'] for m in md]) == ['0px'] and uniq([m['mb'] for m in md]) == ['6px'] and len(uniq([m['sh'] for m in md])) == 1, md)
     ck('Exames: cartões de mesma altura e título de 13px', len(uniq([e[0] for e in ex])) == 1 and uniq([e[1] for e in ex]) == [13.0], ex)
     ck('Calculadoras: cabeçalhos dos grupos com 14px (mesma escala)', pg.evaluate("[].every.call(document.querySelectorAll('.uc-h'), function (h) { return getComputedStyle(h).fontSize === '14px'; })"))
+    # t26u: um só sistema de botões (altura, fonte, borda, canto, cor), rodapé simétrico, setas/alinhamento/configurações padronizados
+    pg.close(); pg = fresh(b); phrases(pg); pg.evaluate("UFTest.useModel(UFTest.S.models[0], true)"); pg.wait_for_timeout(400)
+    BT = """() => [].map.call(document.querySelectorAll('#centerHead button, #navTools button, #right .rhead button, #ucReset, .trocar'), function (e) { var s = getComputedStyle(e), r = e.getBoundingClientRect();
+      return { id: e.id || e.className, vis: r.width > 0, h: Math.round(r.height), w: Math.round(r.width), top: Math.round(r.top), fs: s.fontSize, fw: s.fontWeight, br: s.borderTopLeftRadius, bw: s.borderTopWidth, bc: s.borderTopColor, ff: s.fontFamily }; })"""
+    bt = [x for x in pg.evaluate(BT) if x['vis']]
+    main = [x for x in bt if x['id'] not in ('trocar', 'navBack')]
+    ck('t26u: todos os botões com a mesma altura (30px)', uniq([x['h'] for x in main]) == [30], [(x['id'], x['h']) for x in main if x['h'] != 30])
+    ck('t26u: todos os botões com o mesmo canto (4px), borda de 1px e fonte', uniq([x['br'] for x in bt]) == ['4px'] and uniq([x['bw'] for x in bt]) == ['1px'] and len(uniq([x['ff'] for x in bt])) == 1, [(x['id'], x['br'], x['bw']) for x in bt])
+    ck('t26u: mesmo tamanho de letra nos botões de texto (13px), sem negrito', uniq([x['fs'] for x in main if x['id'] not in ('btnSettings', 'rightToggle', 'repPrev', 'repNext') and 'tb' not in x['id']]) == ['13px'] and uniq([x['fw'] for x in bt]) == ['400'], uniq([(x['id'], x['fs'], x['fw']) for x in main]))
+    ck('t26u: botões pequenos de voltar/trocar iguais entre si (24px)', len(uniq([x['h'] for x in bt if x['id'] in ('trocar', 'navBack')])) <= 1, [x for x in bt if x['id'] in ('trocar', 'navBack')])
+    ck('t26u: Limpar da calculadora igual aos outros botões (altura, letra, borda)', any(x['id'] == 'ucReset' and x['h'] == 30 and x['fs'] == '13px' for x in bt), [x for x in bt if x['id'] == 'ucReset'])
+    icons = [x for x in bt if x['id'] in ('repPrev', 'repNext', 'btnSettings', 'rightToggle') or x['id'] == 'tb']
+    ck('t26u: botões de ícone (setas, configurações, recolher, barra do editor) são quadrados de 30x30 com borda', len(icons) >= 4 and uniq([(x['w'], x['h']) for x in icons]) == [(30, 30)] and uniq([x['bw'] for x in icons]) == ['1px'], [(x['id'], x['w'], x['h']) for x in icons])
+    ck('t26u: setas anterior/próximo desenhadas (sem os triângulos ▲▼ soltos)', pg.evaluate("document.querySelectorAll('#repPrev .chev-u, #repNext .chev-d').length") == 2 and pg.evaluate("(document.getElementById('repPrev').textContent + document.getElementById('repNext').textContent).replace(/\\s/g, '')") == '')
+    fb = pg.evaluate("""() => [].map.call(document.querySelectorAll('#fmtBar .tb'), function (e) { var r = e.getBoundingClientRect(), i = e.querySelector('.ali'); return { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top), ali: !!i, iw: i ? Math.round(i.getBoundingClientRect().width) : 0, cx: i ? Math.round((i.getBoundingClientRect().left + i.getBoundingClientRect().right) / 2 - (r.left + r.right) / 2) : 0 }; })""")
+    al = [x for x in fb if x['ali']]
+    ck('t26u: barra do editor: botões do mesmo tamanho na mesma linha', uniq([(x['w'], x['h']) for x in fb]) == [(30, 30)] and len(uniq([x['top'] for x in fb])) == 1, fb)
+    ck('t26u: 4 botões de alinhamento com ícone de linhas do mesmo tamanho, centrado', len(al) == 4 and uniq([x['iw'] for x in al]) == [14] and all(abs(x['cx']) <= 1 for x in al), al)
+    pg.click('#tabFrases'); pg.wait_for_timeout(300)
+    nt = [x for x in pg.evaluate(BT) if x['vis'] and x['id'] in ('tPAdd', 'tPImp', 'tPEdit')]
+    ck('t26u: rodapé das frases: três botões iguais na mesma linha', len(nt) == 3 and len(uniq([x['w'] for x in nt])) == 1 and len(uniq([x['top'] for x in nt])) == 1, nt)
+    pg.evaluate("UFTest.S.settings.leftW = 210; UFTest.S && document.getElementById('splitL') && window.dispatchEvent(new Event('resize'))"); pg.wait_for_timeout(300)
+    nt = [x for x in pg.evaluate(BT) if x['vis'] and x['id'] in ('tPAdd', 'tPImp', 'tPEdit')]
+    ck('t26u: painel estreito: continuam três botões iguais numa linha só', len(nt) == 3 and len(uniq([x['w'] for x in nt])) == 1 and len(uniq([x['top'] for x in nt])) == 1, nt)
+    cw = pg.evaluate("[].map.call(document.querySelectorAll('#navList .card .ct, #navList .pcard .ph1 b, #right .uc-h'), function (e) { return getComputedStyle(e).fontWeight; })")
+    ck('t26u: nenhum cartão em negrito (inclusive os padrão)', len(cw) > 0 and uniq(cw) == ['400'], uniq(cw))
     ck('sem erros no console', not ERR, ERR)
     b.close()
 print('%d/%d passed' % (sum(R), len(R))); sys.exit(0 if all(R) else 1)
