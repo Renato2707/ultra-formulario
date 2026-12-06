@@ -11,6 +11,21 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t26u] t26u: hipótese não some ao reescrever a frase, pesquisa mostra as frases, visual unificado e banco em "Inicial maiúscula" — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+Pedido em 11 itens (hipótese sumindo, frase da pesquisa escondida, cantos, rodapé assimétrico, setas, configurações, banco em maiúsculas, negrito dos cartões, botão Limpar da calculadora, botões de alinhamento, "tá tudo feio").
+
+- **Hipótese que sumia** (`js/ui-placement.js`, `js/ui-layout.js`): ao selecionar o parágrafo de uma frase e apagar para reescrever, a linha ficava vazia por um instante e a limpeza automática (roda a cada alteração) achava que a frase tinha saído do laudo, apagando a linha da hipótese e o título "Hipótese/Impressão diagnóstica"; ao digitar o texto novo ela não voltava. Agora a linha da frase em que está o cursor continua valendo como frase; a hipótese só sai quando a linha vazia é deixada (clique/teclas fora dela) ou a frase é desfeita.
+- **Pesquisa de frases** (`js/ui-nav.js`, `js/ui-layout.js`): com texto na pesquisa, todos os grupos com resultado ficam abertos (o "3 frases" aparece com as 3 à vista). O clique fora (ZEN-9b) só recolhe quando a pesquisa está vazia; limpar a pesquisa (× ou apagar tudo) recolhe os grupos.
+- **Cantos**: um valor só, 4 px (antes 2 px), em botões, cartões, calculadoras, painéis e campos.
+- **Botões** (`css/app.css`): um padrão só para todos — 30 px de altura, letra 13 px sem negrito, borda de 1 px, canto de 4 px, mesmas cores de passar o mouse/pressionar (Gerar escuro e a confirmação de apagar continuam com cor própria). Botões de ícone (setas do "Buscar no laudo", configurações, recolher calculadoras, barra do editor) são quadrados de 30×30 com borda. "Limpar" das calculadoras igual aos demais.
+- **Rodapé do painel das frases/modelos**: três botões de mesma largura numa linha, cada um com ícone (+ Nova frase, ↓ Importar, ✎ Editar; + Novo modelo, ✎ Editar, ❐ Clonar); em painel muito estreito os ícones saem para caber.
+- **Setas** anterior/próximo e **botões de alinhamento**: ícones desenhados em CSS (chevron e linhas), do mesmo tamanho e centrados, no lugar de caracteres ▲▼/≡ que variavam com a fonte.
+- **Negrito**: nenhum cartão em negrito (frases, modelos, (padrão), cabeçalhos de grupo e cartões das calculadoras); o (padrão) mantém a barra à esquerda.
+- **Banco de frases** (fora do repositório; só pendrive, Drive e repositório privado): 303 linhas com palavras em MAIÚSCULAS passaram a "Inicial maiúscula", preservando siglas (BI-RADS, TI-RADS, ACR, CCN, OBST., ...), nomes próprios (Doppler, Tessler) e a assinatura. O app não depende de maiúsculas (diretivas, reconhecimento ao colar, linhas críticas e calculadoras comparam sem caixa); colocação de todas as frases do banco real idêntica antes/depois e laudo antigo em MAIÚSCULAS colado é reconhecido igual (`test/t26u_test.py`).
+- **Testes**: `test/t26u_test.py` novo (hipótese ao reescrever, pesquisa com grupos abertos, banco antigo × novo); `test/visual_test.py` atualizado (4 px, sem negrito, padrão único de botões, rodapé simétrico, setas/alinhamento); `test/c9_test.py` aceita os ícones do rodapé.
+- **Suíte**: 37/37 arquivos, 1982 casos (Chromium automatizado, bancos embutidos); colocação do banco real (`placement_test.py`) idêntica com o banco antigo e o novo.
+
 ## [etapa-zen11] ZEN-11: revisão completa do projeto, limpeza e README com todos os arquivos
 
 Pedido: escanear todas as pastas e arquivos (repositório e pasta do app no pendrive), corrigir erros, limpar o que não serve, pôr o nome e o propósito de cada arquivo num lugar só e sincronizar as três cópias.
