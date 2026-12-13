@@ -11,6 +11,12 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t28u] t28u: Gerar deixa escolher a pasta e o nome do arquivo; frase de histerectomia no banco — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+- **Gerar** (`js/ui-output.js`): se o navegador tem `window.showSaveFilePicker` (Edge/Chrome), abre a janela "Salvar como" com o nome padrão atual (`suggestedName`), onde dá para escolher a pasta e mudar o nome; o conteúdo gravado é o mesmo de antes (BOM UTF-8 + texto do laudo). Cancelar nessa janela não baixa nada nem mostra erro. Se o seletor não existe (IE11) ou falha por outro motivo, abre uma janela "Gerar" com o campo "Nome do arquivo" já preenchido com o nome padrão; "Gerar" faz o download normal (ou `msSaveOrOpenBlob` no IE11) com o nome escolhido, e "Cancelar" não baixa nada. Chamadas com `.then`, sem async/await.
+- **Banco de frases** (fora do repositório): cartão "Histerectomia" no fim da seção Útero da Pélvica Ginecológica (também usado pela Transvaginal), com o texto do útero dos templates "Histerectomia 1" e "Histerectomia 2", palavra por palavra.
+- **Testes**: `test/t28u_test.py` novo (seletor, cancelamento, falha, sem seletor, IE11, conteúdo idêntico).
+
 ## [etapa-t27u] t27u: engrenagem das configurações desenhada no padrão dos outros botões; títulos dos relatórios de volta em MAIÚSCULAS — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 Pedido: o botão de configurações “não mexeu” (t26u); os títulos dos relatórios devem ficar em maiúsculas (`@@EXAME_FULL` e a 1ª linha de cada `@@TEMPLATE`).
