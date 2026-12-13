@@ -59,8 +59,10 @@ UFUI.part('ui-output', function (UI, R) {
     base = base.replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ');
     return base + '_' + pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + '-' + d.getFullYear() + '_' + pad(d.getHours()) + 'h' + pad(d.getMinutes()) + '.txt';
   }
-  function saveTxt(text) {
-    var name = fileName(), blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
+  function txtBlob(text) { return new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' }); }
+  /* download normal (pasta padrão do navegador), com o nome escolhido */
+  function downloadTxt(text, name) {
+    var blob = txtBlob(text);
     if (window.navigator.msSaveOrOpenBlob) { window.navigator.msSaveOrOpenBlob(blob, name); }
     else {
       var a = document.createElement('a'), url = URL.createObjectURL(blob);
@@ -68,6 +70,43 @@ UFUI.part('ui-output', function (UI, R) {
       setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
     }
     toast('Arquivo gerado: ' + name);
+  }
+  function cleanName(n) {
+    n = trim(String(n || '')).replace(/[\\\/:*?"<>|]+/g, '-');
+    if (!n) { return ''; }
+    if (!/\.txt$/i.test(n)) { n += '.txt'; }
+    return n;
+  }
+  function isAbort(e) { return !!e && (e.name === 'AbortError' || e.code === 20); }
+  /* t28u: sem seletor de arquivo (ou se ele falhar): janela com o nome editável antes do download normal */
+  function nameDialog(text, name) {
+    modal('Gerar', '<label for="genName">Nome do arquivo</label><input type="text" id="genName" value="' + esc(name) + '">', [
+      { label: 'Cancelar', id: 'genCancel' },
+      { label: 'Gerar', cls: 'btn-primary', id: 'genOk', click: function () {
+          var n = cleanName($('genName').value);
+          if (!n) { $('genName').focus(); return false; }
+          downloadTxt(text, n);
+        } }
+    ]);
+    setTimeout(function () { var i = $('genName'); if (i) { i.focus(); if (i.select) { i.select(); } } }, 0);
+  }
+  /* t28u: Gerar deixa escolher a pasta e o nome (seletor "Salvar como" do navegador, quando existe) */
+  function saveTxt(text) {
+    var name = fileName();
+    if (typeof window.showSaveFilePicker !== 'function') { nameDialog(text, name); return; }
+    var pr;
+    try {
+      pr = window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Texto', accept: { 'text/plain': ['.txt'] } }] });
+    } catch (e) { if (isAbort(e)) { return; } nameDialog(text, name); return; }
+    if (!pr || typeof pr.then !== 'function') { nameDialog(text, name); return; }
+    pr.then(function (h) {
+      return h.createWritable().then(function (w) {
+        return w.write(txtBlob(text)).then(function () { return w.close(); });
+      }).then(function () { toast('Arquivo gerado: ' + (h.name || name)); }, function () { nameDialog(text, name); });
+    }).then(null, function (e) {
+      if (isAbort(e)) { return; }   /* cancelou no seletor: nada é baixado */
+      nameDialog(text, name);
+    });
   }
   /* Copiar / Gerar: one single review step (critical lines + empty fields), or none if nothing is pending */
   function output(kind) {
