@@ -379,6 +379,16 @@ UFUI.part('ui-import', function (UI, R) {
       var pw = window.getSelection().rangeCount ? wholeField(window.getSelection().getRangeAt(0)) : null; if (pw && !pw.one) { fieldInner(pw.f); }
       /* C6e: a pasted report (2+ lines, outside a field) whose lines match the bank comes back with its fields */
       var rg = !pw && /\n/.test(t) ? recognizeText(t) : null;
+      if (rg && UI.histGroup && !rg.grouped) {   /* t30u: colagem reconhecida = um passo de Desfazer */
+        rg.grouped = true; UI.histGroup(function () {
+          var ub = edHtml(), ubt = edText(); saveRange();
+          insertBlock(rg.html);
+          if (window.UFTirads && UFTirads.runTxt) { UFTirads.runTxt(); }
+          S.insStack.push({ before: ub, beforeText: ubt, after: edHtml(), afterText: edText() }); S.insRedo = [];
+          afterChange(true);
+        });
+        return;
+      }
       if (rg) {
         var ub = edHtml(), ubt = edText(); saveRange();
         insertBlock(rg.html);
@@ -499,9 +509,12 @@ UFUI.part('ui-import', function (UI, R) {
         return;
       }
       confirmModal('Limpar laudo', 'Apagar todo o texto do laudo? (Ctrl+Z desfaz)', 'Limpar', function () {
-        clearRepMarks(); editor.focus(); exec('selectAll'); exec('delete');
-        if (trim(lineText(editor)) !== '') { editor.innerHTML = ''; }
-        ensureNotEmpty(); S.activeModelId = null; renderNav(); afterChange(true);
+        var wipe = function () {
+          clearRepMarks(); editor.focus(); exec('selectAll'); exec('delete');
+          if (trim(lineText(editor)) !== '') { editor.innerHTML = ''; }
+          ensureNotEmpty(); S.activeModelId = null; renderNav(); afterChange(true);
+        };
+        if (UI.histGroup) { UI.histGroup(wipe); } else { wipe(); }
       }, true);
     });
   });
