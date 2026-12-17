@@ -185,6 +185,7 @@ UFUI.part('ui-output', function (UI, R) {
       var box = closest(b, function (n) { return hasCls(n, 'chk-item'); }), grp = items[parseInt(box.getAttribute('data-i'), 10)], q;
       if (a === 'edit') { closeModal(); gotoLine(grp[0]); return; }
       if (a === 'ok') { for (q = 0; q < grp.length; q++) { addCls(grp[q], 'crit-ok'); grp[q].setAttribute('data-res', 'confirmado'); grp[q].setAttribute('data-conf', lineText(grp[q])); } }
+      if (a === 'ok') { afterChange(true); }   /* t30u: a confirmação entra no histórico de Desfazer */
       else if (a === 'rm') { removeGroup(grp); }
       addCls(box, 'done');
       var bs = box.getElementsByTagName('button'), k; for (k = 0; k < bs.length; k++) { bs[k].disabled = true; }

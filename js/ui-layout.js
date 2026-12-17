@@ -138,6 +138,11 @@ UFUI.part('ui-layout', function (UI, R) {
     /* C6: insert plain text lines as one block at the saved caret (or at the very end of the report when there is
        no caret in the report); one Ctrl+Z undoes the whole block (same snapshot as insertCard). Returns 'caret'/'end'. */
     window.UFInsertLines = function (lines) {
+      if (UI.histGroup && !UFInsertLines.grouped) {   /* t30u: inserção da calculadora + linhas que ela escreve = um passo de Desfazer */
+        var rr; UFInsertLines.grouped = true;
+        try { UI.histGroup(function () { rr = UFInsertLines(lines); }); } finally { UFInsertLines.grouped = false; }
+        return rr;
+      }
       var undoBefore = edHtml(), undoBeforeText = edText(), html = '', i, how, r = S.savedRange;
       for (i = 0; i < lines.length; i++) { html += '<div>' + (lines[i] ? esc(lines[i]) : '<br>') + '</div>'; }
       if (r && editor.contains(r.commonAncestorContainer)) { how = 'caret'; }
@@ -152,6 +157,11 @@ UFUI.part('ui-layout', function (UI, R) {
        exactly this option text (optText), the chip is replaced (as if the option had been chosen); otherwise the HTML goes
        on its own line at the caret / end (UFInsertLines rules). One Ctrl+Z undoes it. Returns 'chip'/'caret'/'end'. */
     window.UFInsertHtml = function (html, optText, post, at) {
+      if (UI.histGroup && !UFInsertHtml.grouped) {   /* t30u: inserção da calculadora + linhas que ela escreve = um passo de Desfazer */
+        var rr; UFInsertHtml.grouped = true;
+        try { UI.histGroup(function () { rr = UFInsertHtml(html, optText, post, at); }); } finally { UFInsertHtml.grouped = false; }
+        return rr;
+      }
       var undoBefore = edHtml(), undoBeforeText = edText(), how, cs = qsa(editor, '.fld[data-t="s"]'), i, o, chip = null, r = S.savedRange;
       /* C7: at = {el, mode: 'replace'|'after'}: a line of the report to fill (blank bank line) or to insert after */
       if (at && at.el && at.el.parentNode && editor.contains(at.el)) {
