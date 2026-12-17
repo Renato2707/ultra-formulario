@@ -202,6 +202,10 @@ UFUI.part('ui-placement', function (UI, R) {
     r = document.createRange(); r.selectNodeContents(L[e]); r.collapse(false); return r;
   }
   function insertCard(id, quiet) {
+    if (!quiet && UI.histGroup && !insertCard.grouped) {   /* t30u: frase + hipótese = um passo de Desfazer */
+      insertCard.grouped = true; try { UI.histGroup(function () { insertCard(id, quiet); }); } finally { insertCard.grouped = false; }
+      return;
+    }
     var c = S.phraseIndex[id]; if (!c) { return; }
     var undoBefore = quiet ? null : edHtml(), undoBeforeText = quiet ? '' : edText();
     var before = qsa(editor, '.fld'), i, f = null;
