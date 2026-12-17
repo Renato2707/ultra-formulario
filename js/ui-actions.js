@@ -14,6 +14,9 @@ UFUI.part('ui-actions', function (UI, R) {
     if (!m) { return; }
     var tp = modelTemplate(m);
     function doLoad() {
+      if (UI.histGroup) { UI.histGroup(doLoadNow); } else { doLoadNow(); }
+    }
+    function doLoadNow() {
       S.activeModelId = m.id; S.activeExam = m.exam; S.navExam = m.exam; S.level = 3; S.selCard = null;
       S.usage[m.id] = (S.usage[m.id] || 0) + 1; UStore.set('usage', S.usage);
       S.usageLast[m.id] = now(); UStore.set('usageLast', S.usageLast);

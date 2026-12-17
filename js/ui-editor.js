@@ -161,6 +161,11 @@ UFUI.part('ui-editor', function (UI, R) {
   /* Insert block HTML on its own line at caret (replaces selection). Uses
      execCommand so native undo (Ctrl+Z) keeps working. */
   function insertBlock(html) {
+    /* t30u: inserir parágrafo + inserir HTML são passos nativos separados; para o Desfazer é um passo só */
+    var lk = !!UI.histLock; if (lk) { UI.histLock(); }
+    try { insertBlockNow(html); } finally { if (lk) { UI.histUnlock(); } }
+  }
+  function insertBlockNow(html) {
     clearRepMarks();
     ensureNotEmpty();
     var w = $('editorWrap'), top = w.scrollTop;
@@ -268,6 +273,10 @@ UFUI.part('ui-editor', function (UI, R) {
     return true;
   }
   function loadIntoEditor(html) {
+    var lk = !!UI.histLock; if (lk) { UI.histLock(); }
+    try { loadIntoEditorNow(html); } finally { if (lk) { UI.histUnlock(); } }
+  }
+  function loadIntoEditorNow(html) {
     clearRepMarks();
     editor.focus();
     if (UI.canExecHtml) {

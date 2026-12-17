@@ -4,12 +4,13 @@
  */
 UFUI.part('ui-fields', function (UI, R) {
   'use strict';
-  var CRIT_A, critSnap, critGone, HYP_U_RE, MAX_DRAFTS, OPEN_ORD, oOrd, queued;   /* deste arquivo */
+  var H, CRIT_A, critSnap, critGone, HYP_U_RE, MAX_DRAFTS, OPEN_ORD, oOrd, queued;   /* deste arquivo */
   var $, on, esc, hasCls, addCls, rmCls, closest, qsa, trim, now, S, editor, inlineHtml, fieldFilled,
       textLines, lineText, saveRange, setRange, focusEditor, keepInView, replaceNodeWithHtml, edText, edHtml,
       editorLines, syncHypotheses, updTitle;   /* de outros arquivos ui-*.js (ligados abaixo) */
   /* estado compartilhado entre arquivos: UI.PH, UI.saveTimer, UI.TAB, UI.TAB_ALIVE_MS, UI.TAB_STAY_MAX,
      UI.OPEN_TPL, UI.OPEN_MODEL, UI.BASE_TITLE, UI.TAB_ORD, UI.popupFor, UI.popupIdx, UI.popupSel */
+  UI.histGroup = histGroup; UI.histLock = histLock; UI.histUnlock = histUnlock; UI.histUndo = histUndo; UI.histRedo = histRedo;
   UI.critFix = critFix; UI.critState = critState; UI.checkFields = checkFields;
   UI.updatePrintHold = updatePrintHold; UI.printNow = printNow; UI.afterChange = afterChange;
   UI.tabsMap = tabsMap; UI.stayMap = stayMap; UI.markAlive = markAlive; UI.enqueueSessOpen = enqueueSessOpen;
@@ -186,9 +187,119 @@ UFUI.part('ui-fields', function (UI, R) {
     markCritOrig();
     updateCounters();
     critSnapTake();
+    histRecord();
     clearTimeout(UI.saveTimer);
     UI.saveTimer = setTimeout(saveDraft, fast ? 50 : 700);
   }
+  /* ================= t30u: Desfazer / Refazer próprios do laudo =================
+     O desfazer do navegador não serve para o laudo: carregar um modelo são vários passos nativos (apagar, inserir,
+     frases @@SEMPRE), e as linhas críticas / frases @@SEMPRE voltavam erradas ou sumiam. Aqui cada mudança do laudo vira
+     um estado guardado (HTML com as marcações de linhas críticas, campos, hipóteses, e o modelo/exame ativo).
+     Desfazer/Refazer (botão, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) voltam a esses estados, inclusive depois de trocar de modelo
+     ou de Limpar. */
+  R(function () {
+    H = { absorb: false, undo: [], redo: [], cur: null, lock: 0, restoring: false, timer: null, MAX: 200 };
+  });
+  function histSnap() {
+    var h = editor.innerHTML.replace(/<mark class="hl( cur)?">|<\/mark>/g, '');
+    h = h.replace(/ class="([^"]*)"/g, function (m, c) {   /* f-cur: só marca o campo com a lista aberta, não é conteúdo */
+      var k = (' ' + c + ' ').replace(/ f-cur /g, ' ').replace(/^\s+|\s+$/g, '');
+      return k ? ' class="' + k + '"' : '';
+    });
+    h = h.replace(/<div class="chg-flash[\s\S]*?<\/div>/g, '');
+    return { html: h, model: S.activeModelId || null, exam: S.activeExam || null, navExam: S.navExam || null, level: S.level };
+  }
+  function histSame(a, b) { return !!a && !!b && a.html === b.html && a.model === b.model; }
+  /* estado atual, já com o que as calculadoras mudaram depois da última gravação (mesmo passo) */
+  function histSettle() {
+    if (H.timer) { clearTimeout(H.timer); H.timer = null; }
+    if (!H.cur || H.restoring || H.lock) { return; }
+    var live = histSnap();
+    if (live.html !== H.cur.html) { H.cur = live; }
+  }
+  function histRecord() {
+    if (H.restoring || H.lock) { return; }
+    if (H.absorb) {   /* logo depois de Desfazer/Refazer: o que as calculadoras reescrevem faz parte do estado restaurado */
+      if (H.timer) { clearTimeout(H.timer); H.timer = null; }
+      if (H.cur) { H.cur = histSnap(); }
+      return;
+    }
+    if (!H.cur) { H.cur = histSnap(); return; }
+    if (H.timer) { clearTimeout(H.timer); H.timer = null; }   /* o que mudou depois é desta ação (ex.: calculadoras) */
+    var live = histSnap();
+    if (live.html === H.cur.html && live.model === H.cur.model) { H.cur = live; return; }
+    H.undo.push(H.cur); if (H.undo.length > H.MAX) { H.undo.shift(); }
+    H.redo = [];
+    H.cur = live;
+    H.timer = setTimeout(function () { H.timer = null; histSettle(); }, 250);
+  }
+  function histLock() { if (!H.lock) { histSettle(); } H.lock++; }
+  function histUnlock() { H.lock--; if (!H.lock) { histRecord(); } }
+  function histGroup(fn) {   /* várias mudanças seguidas (carregar modelo + @@SEMPRE) = um passo só */
+    if (!H.lock) { histSettle(); }   /* mudanças automáticas anteriores entram no estado atual */
+    H.lock++;
+    try { fn(); } finally { H.lock--; if (!H.lock) { histRecord(); } }
+  }
+  function histRestore(s) {
+    H.restoring = true;
+    try {
+      if (UI.clearRepMarks) { UI.clearRepMarks(); }
+      editor.innerHTML = s.html;
+      if (!editor.firstChild) { editor.innerHTML = '<div><br></div>'; }
+      S.activeModelId = s.model; S.activeExam = s.exam;
+      if (s.navExam) { S.navExam = s.navExam; }
+      if (s.level) { S.level = s.level; }
+      S.lastChoice = null; S.lastRemoval = null; S.insStack = []; S.insRedo = [];
+      S.userCaret = false;
+      try { editor.focus(); var r = document.createRange(); r.selectNodeContents(editor); r.collapse(false); setRange(r); saveRange(); } catch (e) {}
+      if (UI.renderNav) { UI.renderNav(); }
+      afterChange(true);
+    } finally { H.restoring = false; }
+    H.cur = histSnap();
+    H.absorb = true;
+  }
+  function histUndo() {
+    histSettle();
+    if (!H.undo.length) { return false; }
+    H.redo.push(H.cur); histRestore(H.undo.pop()); return true;
+  }
+  function histRedo() {
+    histSettle();
+    if (!H.redo.length) { return false; }
+    H.undo.push(H.cur); histRestore(H.redo.pop()); return true;
+  }
+  function histInReport(e) {   /* só quando o foco está no laudo (ou em botão da barra, que não tira o foco dele) */
+    var a = document.activeElement;
+    if (!$('modalBack').hidden) { return false; }
+    if (a === editor || (a && editor.contains(a))) { return true; }
+    if (!a || a === document.body) { return true; }
+    return false;
+  }
+  R(function () {
+    function key(e) {
+      var cz = (e.ctrlKey || e.metaKey) && !e.altKey, k = e.keyCode, redo;
+      if (!cz || !(k === 90 || k === 89)) { return; }
+      if (!histInReport(e)) { return; }
+      redo = (k === 89 && !e.shiftKey) || (k === 90 && e.shiftKey);
+      if (k === 89 && e.shiftKey) { return; }
+      e.preventDefault(); e.stopPropagation();
+      if (redo) { histRedo(); } else { histUndo(); }
+    }
+    if (document.addEventListener) { document.addEventListener('keydown', key, true); }
+    /* antes da próxima ação do usuário, o estado guardado absorve mudanças automáticas (calculadoras) da ação anterior */
+    var pre = function (e) { if (e && e.isTrusted === false) { return; } H.absorb = false; histSettle(); }, evs = ['keydown', 'mousedown', 'paste', 'cut', 'drop', 'beforeinput'], j;
+    for (j = 0; j < evs.length; j++) { if (document.addEventListener) { document.addEventListener(evs[j], pre, true); } }
+    var tb = qsa(document, '.tb[data-cmd="undo"], .tb[data-cmd="redo"]'), i;
+    for (i = 0; i < tb.length; i++) {
+      (function (b) {
+        on(b, 'click', function (e) {
+          e.stopPropagation(); if (e.stopImmediatePropagation) { e.stopImmediatePropagation(); }
+          if (b.getAttribute('data-cmd') === 'redo') { histRedo(); } else { histUndo(); }
+        }, true);
+      })(tb[i]);
+    }
+  });
+
   /* ---- per-tab drafts: each browser tab keeps its own report (key draft.<tabId>).
      The tab id lives in sessionStorage (survives reload, private to the tab; window.name
      as fallback). A tab that is still open marks itself in 'tabs' (heartbeat), so a NEW
