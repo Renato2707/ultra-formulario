@@ -133,6 +133,7 @@ do `LEIA-ME-frases.txt` e os bancos dos testes são genéricos.
 | `test/t27u_test.py` | t27u: título do relatório em MAIÚSCULAS no laudo; colar continua reconhecendo os campos. |
 | `test/t28u_test.py` | t28u: Gerar com seletor "Salvar como", cancelamento e janela do nome. |
 | `test/t30u_test.py` | t30u: Desfazer/Refazer do laudo: frases críticas, troca de template, Limpar, colar, calculadora, escolha. |
+| `test/t31u_test.py` | t31u: Gerar com id do Salvar como; pasta para salvar nas Configurações; salvar direto na pasta. |
 
 ### Só no pendrive (nunca no GitHub público)
 | Nome | Para que serve |
