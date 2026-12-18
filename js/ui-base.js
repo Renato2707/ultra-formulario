@@ -82,7 +82,8 @@ UFUI.part('ui-base', function (UI, R) {
     DEFAULT_SETTINGS = {
       dragReorder: false, sortByUsage: false, showUsage: false, divider: 0.75,
       normPunct: true, normSymbols: false, eol: 'crlf', ascii: false, warnFields: true, theme: 'light', paperDark: false,
-      leftW: 300, rightW: 280, rightCollapsed: false, autoNextSec: true, hypUnderline: true, dragInReport: true, blockCopy: true
+      leftW: 300, rightW: 280, rightCollapsed: false, autoNextSec: true, hypUnderline: true, dragInReport: true, blockCopy: true,
+      saveFolderName: '', saveToFolder: false   /* t31u: pasta para salvar o laudo (Gerar) */
     };
   });
   var S = UI.S = {

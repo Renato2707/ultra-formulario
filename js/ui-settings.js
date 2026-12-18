@@ -15,10 +15,11 @@ UFUI.part('ui-settings', function (UI, R) {
   UI.folderStatus = folderStatus; UI.allIssues = allIssues; UI.issuePath = issuePath;
   UI.groupIssues = groupIssues; UI.issueVisible = issueVisible; UI.typeTitle = typeTitle;
   UI.issuesText = issuesText;   /* usadas por outros arquivos */
+  var saveDirAvailable, saveDirName, saveDirChoose, saveDirClear, saveDirLoad;   /* t31u: de ui-output.js */
 
   /* ================= settings ================= */
   R(function () {
-    SET_IDS = ['paperDark', 'hypUnderline', 'blockCopy', 'dragInReport', 'autoNextSec', 'dragReorder', 'sortByUsage', 'showUsage', 'normPunct', 'normSymbols', 'ascii', 'warnFields'];
+    SET_IDS = ['saveToFolder', 'paperDark', 'hypUnderline', 'blockCopy', 'dragInReport', 'autoNextSec', 'dragReorder', 'sortByUsage', 'showUsage', 'normPunct', 'normSymbols', 'ascii', 'warnFields'];
     /* D2: settings are saved only by "Salvar alterações" (or by an action button inside the dialog, which saves
        first). Closing with X, Esc or a click outside discards the changes; the theme is only previewed meanwhile. */
     setSnap = null, UI.setSaved = false;
@@ -26,7 +27,7 @@ UFUI.part('ui-settings', function (UI, R) {
   function readSettingsForm() {
     UI.setSaved = true;
     var was = setSnap ? JSON.parse(setSnap) : {}, form = {}, k, r;
-    for (k = 0; k < SET_IDS.length; k++) { form[SET_IDS[k]] = $('st_' + SET_IDS[k]).checked; }
+    for (k = 0; k < SET_IDS.length; k++) { if ($('st_' + SET_IDS[k])) { form[SET_IDS[k]] = $('st_' + SET_IDS[k]).checked; } }   /* t31u: opção ausente (navegador sem pastas) fica como está */
     r = document.getElementsByName('st_eol'); for (k = 0; k < r.length; k++) { if (r[k].checked) { form.eol = r[k].value; } }
     r = document.getElementsByName('st_theme'); for (k = 0; k < r.length; k++) { if (r[k].checked) { form.theme = r[k].value; } }
     loadSettings();   /* another tab may have saved meanwhile: keep its changes, write only what changed here */
@@ -52,6 +53,7 @@ UFUI.part('ui-settings', function (UI, R) {
       cb('normSymbols', 'Trocar símbolos (³ ² ≥ ≤ ± ×) por texto') +
       cb('ascii', 'Modo ASCII: remover acentos (só para sistemas antigos)') +
       cb('warnFields', 'Avisar quando houver campos não preenchidos') +
+      saveDirRow() +
       '<div>Quebras de linha:</div>' + rd('crlf', 'Windows (padrão)') + rd('lf', 'Unix') + rd('single', 'Tudo em uma linha') + '</fieldset>' +
       '<fieldset><legend>Laudo</legend>' + cb('hypUnderline', 'Sublinhar o título "Hipótese/Impressão diagnóstica:"') +
       cb('blockCopy', 'Bloquear copiar/recortar/arrastar para fora do laudo (só o botão Copiar copia)') +
@@ -86,7 +88,45 @@ UFUI.part('ui-settings', function (UI, R) {
     on($('st_paperDark'), 'change', function () { S.settings.paperDark = this.checked; applyTheme(); });
     on($('bankFile1'), 'change', function () { var f = this.files && this.files[0]; if (f) { readSettingsForm(); closeModal(); loadBankFile(f); } });
     storageWire();
+    saveDirWire();
   }
+  /* t31u: pasta para salvar o laudo (Gerar) */
+  function saveDirRow() {
+    if (!saveDirAvailable || !saveDirAvailable()) { return ''; }
+    var nm = saveDirName ? saveDirName() : '';
+    return '<div class="btnrow" id="stSaveDirRow"><span>Pasta para salvar:</span> ' +
+      '<button type="button" class="btn" id="stSavePick">' + (nm ? 'Trocar pasta' : 'Escolher pasta') + '</button>' +
+      '<span id="stSaveDirName">' + esc(nm) + '</span>' +
+      (nm ? ' <button type="button" class="btn" id="stSaveClear">Remover pasta</button>' : '') + '</div>' +
+      '<label class="chk"><input type="checkbox" id="st_saveToFolder"' + (st_saveTo() ? ' checked' : '') + (nm ? '' : ' disabled') + '> Salvar direto na pasta escolhida</label>';
+  }
+  function st_saveTo() { return !!S.settings.saveToFolder; }
+  function saveDirRefresh() {
+    var row = $('stSaveDirRow'); if (!row) { return; }
+    var nm = saveDirName ? saveDirName() : '';
+    $('stSavePick').innerHTML = nm ? 'Trocar pasta' : 'Escolher pasta';
+    $('stSaveDirName').innerHTML = esc(nm);
+    var c = $('stSaveClear');
+    if (nm && !c) { c = document.createElement('button'); c.type = 'button'; c.className = 'btn'; c.id = 'stSaveClear'; c.innerHTML = 'Remover pasta'; row.appendChild(document.createTextNode(' ')); row.appendChild(c); wireClear(c); }
+    if (!nm && c) { c.parentNode.removeChild(c); }
+    $('st_saveToFolder').disabled = !nm;
+    if (!nm) { $('st_saveToFolder').checked = false; }
+  }
+  function wireClear(c) {
+    on(c, 'click', function () { saveDirClear(); saveDirRefresh(); });
+  }
+  function saveDirWire() {
+    if (!$('stSavePick')) { return; }
+    on($('stSavePick'), 'click', function () {
+      saveDirChoose(function (err) {
+        if (err && !isAb(err)) { toast('Não foi possível usar a pasta.'); }
+        saveDirRefresh();
+      });
+    });
+    if ($('stSaveClear')) { wireClear($('stSaveClear')); }
+    if (saveDirLoad) { saveDirLoad(function () { saveDirRefresh(); }); }
+  }
+  function isAb(e) { return !!e && (e.name === 'AbortError' || e.code === 20); }
   /* ---- Armazenamento (Etapa D): pasta de dados / navegador, exportar / importar ---- */
   function storageText() {
     var st = UFolder.status(), nm = esc(UFolder.folderName() || 'pasta');
@@ -382,5 +422,7 @@ UFUI.part('ui-settings', function (UI, R) {
     directiveRule = UI.directiveRule; renderAll = UI.renderAll; bankEditor = UI.bankEditor;
     issuesDialog = UI.issuesDialog; applyTheme = UI.applyTheme; applyLayout = UI.applyLayout;
     loadBankFile = UI.loadBankFile;
+    saveDirAvailable = UI.saveDirAvailable; saveDirName = UI.saveDirName; saveDirChoose = UI.saveDirChoose;
+    saveDirClear = UI.saveDirClear; saveDirLoad = UI.saveDirLoad;
   };
 });

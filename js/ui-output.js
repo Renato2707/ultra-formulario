@@ -6,7 +6,7 @@ UFUI.part('ui-output', function (UI, R) {
   'use strict';
   var $, on, esc, hasCls, addCls, closest, qsa, trim, foldKeep, stripAccents, toast, S, editor, modal,
       closeModal, getModel, textLines, lineText, keepInView, removeLines, critState, checkFields, printNow,
-      afterChange, gotoLine, focusField, closePopup, isBlankLine, editorLines;   /* de outros arquivos ui-*.js (ligados abaixo) */
+      afterChange, gotoLine, focusField, closePopup, isBlankLine, editorLines, saveSettings;   /* de outros arquivos ui-*.js (ligados abaixo) */
   UI.normalize = normalize; UI.reportText = reportText; UI.copyPlain = copyPlain; UI.output = output;
   UI.critGroups = critGroups; UI.removeGroup = removeGroup; UI.clearRepMarks = clearRepMarks;
   UI.repSearch = repSearch; UI.repStep = repStep;   /* usadas por outros arquivos */
@@ -78,25 +78,110 @@ UFUI.part('ui-output', function (UI, R) {
     return n;
   }
   function isAbort(e) { return !!e && (e.name === 'AbortError' || e.code === 20); }
-  /* t28u: sem seletor de arquivo (ou se ele falhar): janela com o nome editável antes do download normal */
-  function nameDialog(text, name) {
+  /* t31u: pasta para salvar o laudo (Configurações). O handle da pasta fica no IndexedDB do app (chave 'saveDir',
+     separada da pasta de dados 'dir'); o nome da pasta e a opção "salvar direto" ficam nas configurações. */
+  var SD = { h: null, loaded: false };
+  function sdIdb(fn) {
+    var r;
+    try { r = window.indexedDB.open('ultra-formulario', 1); } catch (e) { fn(null); return; }
+    r.onupgradeneeded = function () { try { r.result.createObjectStore('kv'); } catch (e) {} };
+    r.onsuccess = function () { fn(r.result); };
+    r.onerror = function () { fn(null); };
+  }
+  function sdPut(v, cb) {
+    sdIdb(function (db) {
+      if (!db) { if (cb) { cb(); } return; }
+      var t;
+      try {
+        t = db.transaction('kv', 'readwrite');
+        if (v === null) { t.objectStore('kv')['delete']('saveDir'); } else { t.objectStore('kv').put(v, 'saveDir'); }
+      } catch (e) { try { db.close(); } catch (x) {} if (cb) { cb(); } return; }
+      t.oncomplete = t.onerror = function () { db.close(); if (cb) { cb(); } };
+    });
+  }
+  function sdGet(cb) {
+    sdIdb(function (db) {
+      if (!db) { cb(null); return; }
+      var g;
+      try { g = db.transaction('kv', 'readonly').objectStore('kv').get('saveDir'); } catch (e) { cb(null); return; }
+      g.onsuccess = function () { db.close(); cb(g.result || null); };
+      g.onerror = function () { db.close(); cb(null); };
+    });
+  }
+  function sdLoad(cb) {
+    if (SD.loaded) { cb(SD.h); return; }
+    sdGet(function (h) { SD.h = h; SD.loaded = true; cb(h); });
+  }
+  R(function () { sdLoad(function () {}); });
+  function sdAvailable() { try { return typeof window.showDirectoryPicker === 'function' && !!window.indexedDB; } catch (e) { return false; } }
+  function sdName() { return (SD.h && SD.h.name) || S.settings.saveFolderName || ''; }
+  function sdPerm(h, ask) {   /* permissão de gravar; ask = pedir (precisa de clique do usuário) */
+    var o = { mode: 'readwrite' }, q;
+    if (!h) { return Promise.resolve('denied'); }
+    try { q = h.queryPermission ? h.queryPermission(o) : Promise.resolve('granted'); } catch (e) { q = Promise.resolve('granted'); }
+    return q.then(function (p) {
+      if (p === 'granted' || !ask || !h.requestPermission) { return p; }
+      return h.requestPermission(o);
+    }, function () { return 'denied'; });
+  }
+  function sdChoose(cb) {
+    var pr;
+    try { pr = window.showDirectoryPicker({ mode: 'readwrite', id: 'ultra-formulario-pasta-laudo' }); }
+    catch (e) { cb(e); return; }
+    pr.then(function (h) {
+      return sdPerm(h, true).then(function () {
+        SD.h = h; SD.loaded = true;
+        S.settings.saveFolderName = h.name || ''; saveSettings();
+        sdPut(h, function () { cb(null, h); });
+      });
+    }).then(null, function (e) { cb(e || new Error('erro')); });
+  }
+  function sdClear() {
+    SD.h = null; SD.loaded = true;
+    S.settings.saveFolderName = ''; S.settings.saveToFolder = false; saveSettings();
+    sdPut(null);
+  }
+  UI.saveDirAvailable = sdAvailable; UI.saveDirName = sdName; UI.saveDirChoose = sdChoose; UI.saveDirClear = sdClear;
+  UI.saveDirLoad = sdLoad;
+
+  /* t31u: grava o laudo dentro da pasta escolhida */
+  function writeToDir(h, text, n) {
+    var fh = null, wr = null;
+    return h.getFileHandle(n, { create: true }).then(function (f) {
+      fh = f; return f.createWritable();
+    }).then(function (w) {
+      wr = w; return w.write(txtBlob(text)).then(function () { wr = null; return w.close(); });
+    }).then(function () { toast('Arquivo gerado: ' + n + ' (' + (h.name || '') + ')'); }, function (e) {
+      if (wr && wr.abort) { try { wr.abort()['catch'](function () {}); } catch (x) {} }
+      throw e;
+    });
+  }
+  /* t28u: sem seletor de arquivo (ou se ele falhar): janela com o nome editável antes do download normal.
+     t31u: com dir = pasta escolhida, grava o arquivo nessa pasta (o nome continua editável). */
+  function nameDialog(text, name, dir) {
     modal('Gerar', '<label for="genName">Nome do arquivo</label><input type="text" id="genName" value="' + esc(name) + '">', [
       { label: 'Cancelar', id: 'genCancel' },
       { label: 'Gerar', cls: 'btn-primary', id: 'genOk', click: function () {
           var n = cleanName($('genName').value);
           if (!n) { $('genName').focus(); return false; }
-          downloadTxt(text, n);
+          if (!dir) { downloadTxt(text, n); return; }
+          sdPerm(dir, true).then(function (p) {
+            if (p !== 'granted') { downloadTxt(text, n); return; }
+            return writeToDir(dir, text, n)['catch'](function () { downloadTxt(text, n); });
+          }, function () { downloadTxt(text, n); });
         } }
     ]);
     setTimeout(function () { var i = $('genName'); if (i) { i.focus(); if (i.select) { i.select(); } } }, 0);
   }
-  /* t28u: Gerar deixa escolher a pasta e o nome (seletor "Salvar como" do navegador, quando existe) */
-  function saveTxt(text) {
-    var name = fileName();
+  /* t28u: Gerar deixa escolher a pasta e o nome (seletor "Salvar como" do navegador, quando existe).
+     t31u: id fixo = o navegador lembra a última pasta em que um laudo foi salvo; com pasta escolhida nas
+     Configurações (e sem "salvar direto"), essa pasta é o ponto de partida (startIn). */
+  function pickerSave(text, name, startIn) {
     if (typeof window.showSaveFilePicker !== 'function') { nameDialog(text, name); return; }
-    var pr;
+    var pr, o = { suggestedName: name, id: 'ultra-formulario-laudo', types: [{ description: 'Texto', accept: { 'text/plain': ['.txt'] } }] };
+    if (startIn) { o.startIn = startIn; }
     try {
-      pr = window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Texto', accept: { 'text/plain': ['.txt'] } }] });
+      pr = window.showSaveFilePicker(o);
     } catch (e) { if (isAbort(e)) { return; } nameDialog(text, name); return; }
     if (!pr || typeof pr.then !== 'function') { nameDialog(text, name); return; }
     pr.then(function (h) {
@@ -105,7 +190,22 @@ UFUI.part('ui-output', function (UI, R) {
       }).then(function () { toast('Arquivo gerado: ' + (h.name || name)); }, function () { nameDialog(text, name); });
     }).then(null, function (e) {
       if (isAbort(e)) { return; }   /* cancelou no seletor: nada é baixado */
+      if (startIn) { pickerSave(text, name, null); return; }
       nameDialog(text, name);
+    });
+  }
+  function saveTxt(text) {
+    var name = fileName();
+    sdLoad(function (h) {
+      if (!h) { pickerSave(text, name); return; }
+      sdPerm(h, false).then(function (p) {
+        if (S.settings.saveToFolder) {
+          if (p === 'granted') { nameDialog(text, name, h); return; }
+          /* sem permissão agora: pede no clique em Gerar da janela do nome; se negar, baixa normal */
+          nameDialog(text, name, h); return;
+        }
+        pickerSave(text, name, h);   /* startIn não grava nada; se o navegador recusar, o Salvar como abre como antes */
+      }, function () { pickerSave(text, name); });
     });
   }
   /* Copiar / Gerar: one single review step (critical lines + empty fields), or none if nothing is pending */
@@ -256,5 +356,6 @@ UFUI.part('ui-output', function (UI, R) {
     critState = UI.critState; checkFields = UI.checkFields; printNow = UI.printNow;
     afterChange = UI.afterChange; gotoLine = UI.gotoLine; focusField = UI.focusField;
     closePopup = UI.closePopup; isBlankLine = UI.isBlankLine; editorLines = UI.editorLines;
+    saveSettings = UI.saveSettings;
   };
 });
