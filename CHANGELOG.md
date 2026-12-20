@@ -11,6 +11,13 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t32u] t32u + t33u: "Gerar/Copiar assim mesmo" e pasta escolhida para salvar — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+- **t32u** (`js/ui-output.js`, `css/app.css`): "Gerar/Copiar assim mesmo" deixa de usar o estilo discreto (sem borda, cinza, fonte 12px), que parecia desativado mesmo quando podia ser clicado, principalmente na janela "Campos vazios". Passa a ter a aparência dos outros botões (30 px, borda, canto 4px, sem negrito). Continua desativado só enquanto houver linha crítica pendente (a revisão obrigatória não pode ser pulada); depois de revisar todas, fica ativo e gera/copia.
+- **t33u** (`js/ui-output.js`): com pasta escolhida nas Configurações, o Gerar esperava a consulta de permissão da pasta antes de abrir o "Salvar como" ou a janela do nome. Agora usa a pasta guardada em memória (carregada ao abrir o app e ao escolher a pasta) e abre o "Salvar como" / a janela do nome dentro do próprio clique.
+- **t33u**: quando não dava para gravar na pasta escolhida com "salvar direto" (permissão negada ou erro de gravação), o arquivo era baixado em Downloads sem perguntar. Agora abre o "Salvar como" (começando na pasta escolhida). Quando o "Salvar como" falha, a janela do nome passa a oferecer gravar na pasta escolhida, em vez de baixar. Sem o "Salvar como", com pasta escolhida, a janela do nome grava na pasta. Se o "Salvar como" com a pasta inicial falhar, continua tentando sem a pasta inicial. Cancelar o "Salvar como" continua sem baixar nada.
+- **Testes**: `test/t32u_test.py` novo; `test/t31u_test.py` ajustado aos casos de permissão negada / erro de gravação (agora abrem o "Salvar como").
+
 ## [etapa-t31u] t31u: Gerar e a última pasta; pasta para salvar o laudo nas Configurações — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 - **Gerar** (`js/ui-output.js`): o "Salvar como" (`showSaveFilePicker`) passa a receber o `id` fixo `ultra-formulario-laudo`, para o navegador lembrar a última pasta em que um laudo foi salvo. No Chromium 157 do Linux, aberto por `file://` e com as janelas de arquivo do sistema, o "Salvar como" voltou a abrir na pasta pessoal mesmo depois de salvar em outra pasta (na mesma sessão e depois de reabrir o navegador). Por isso a forma garantida de abrir sempre na mesma pasta é escolher a pasta nas Configurações.
