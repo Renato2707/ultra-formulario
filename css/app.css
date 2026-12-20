@@ -642,3 +642,5 @@ a.exname[href]:hover{background:#f4f4f4;background:var(--hover)}
 .theme-dark .ib,.theme-dark #modalX,.theme-dark #fbarX{background:#252525;border-color:#5a5a5a}
 .theme-dark .ib:hover,.theme-dark #modalX:hover,.theme-dark #fbarX:hover{background:#333;border-color:#777}
 #modal .btnrow .btn{height:30px;line-height:28px}
+/* t32u: "Gerar/Copiar assim mesmo" com a aparência dos outros botões (30 px, borda, canto 4px); desativado só enquanto houver linha crítica pendente */
+.btn-anyway{font-weight:normal}

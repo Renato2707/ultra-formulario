@@ -158,17 +158,22 @@ UFUI.part('ui-output', function (UI, R) {
   }
   /* t28u: sem seletor de arquivo (ou se ele falhar): janela com o nome editável antes do download normal.
      t31u: com dir = pasta escolhida, grava o arquivo nessa pasta (o nome continua editável). */
-  function nameDialog(text, name, dir) {
+  function hasPicker() { try { return typeof window.showSaveFilePicker === 'function'; } catch (e) { return false; } }
+  /* t32u: janela do nome. dir = pasta escolhida (grava nela). alt = true quando veio de uma falha do "Salvar como":
+     aí, se não der para gravar na pasta, baixa (último recurso). Sem alt, se não der para gravar na pasta escolhida,
+     abre o "Salvar como" em vez de baixar em Downloads sem perguntar. */
+  function nameDialog(text, name, dir, alt) {
     modal('Gerar', '<label for="genName">Nome do arquivo</label><input type="text" id="genName" value="' + esc(name) + '">', [
       { label: 'Cancelar', id: 'genCancel' },
       { label: 'Gerar', cls: 'btn-primary', id: 'genOk', click: function () {
           var n = cleanName($('genName').value);
           if (!n) { $('genName').focus(); return false; }
           if (!dir) { downloadTxt(text, n); return; }
+          function giveUp() { if (!alt && hasPicker()) { pickerSave(text, n, dir, true); return; } downloadTxt(text, n); }
           sdPerm(dir, true).then(function (p) {
-            if (p !== 'granted') { downloadTxt(text, n); return; }
-            return writeToDir(dir, text, n)['catch'](function () { downloadTxt(text, n); });
-          }, function () { downloadTxt(text, n); });
+            if (p !== 'granted') { giveUp(); return; }
+            return writeToDir(dir, text, n)['catch'](function () { giveUp(); });
+          }, function () { giveUp(); });
         } }
     ]);
     setTimeout(function () { var i = $('genName'); if (i) { i.focus(); if (i.select) { i.select(); } } }, 0);
@@ -176,37 +181,34 @@ UFUI.part('ui-output', function (UI, R) {
   /* t28u: Gerar deixa escolher a pasta e o nome (seletor "Salvar como" do navegador, quando existe).
      t31u: id fixo = o navegador lembra a última pasta em que um laudo foi salvo; com pasta escolhida nas
      Configurações (e sem "salvar direto"), essa pasta é o ponto de partida (startIn). */
-  function pickerSave(text, name, startIn) {
-    if (typeof window.showSaveFilePicker !== 'function') { nameDialog(text, name); return; }
+  function pickerSave(text, name, startIn, alt) {
+    if (!hasPicker()) { nameDialog(text, name, startIn || null, alt); return; }
     var pr, o = { suggestedName: name, id: 'ultra-formulario-laudo', types: [{ description: 'Texto', accept: { 'text/plain': ['.txt'] } }] };
     if (startIn) { o.startIn = startIn; }
     try {
       pr = window.showSaveFilePicker(o);
-    } catch (e) { if (isAbort(e)) { return; } nameDialog(text, name); return; }
-    if (!pr || typeof pr.then !== 'function') { nameDialog(text, name); return; }
+    } catch (e) { if (isAbort(e)) { return; } if (startIn) { pickerSave(text, name, null, alt); return; } nameDialog(text, name, alt ? null : (SD.h || null), alt); return; }
+    if (!pr || typeof pr.then !== 'function') { nameDialog(text, name, startIn || null, alt); return; }
     pr.then(function (h) {
       return h.createWritable().then(function (w) {
         return w.write(txtBlob(text)).then(function () { return w.close(); });
-      }).then(function () { toast('Arquivo gerado: ' + (h.name || name)); }, function () { nameDialog(text, name); });
+      }).then(function () { toast('Arquivo gerado: ' + (h.name || name)); }, function () { nameDialog(text, name); });   /* escolheu o arquivo mas não gravou */
     }).then(null, function (e) {
       if (isAbort(e)) { return; }   /* cancelou no seletor: nada é baixado */
-      if (startIn) { pickerSave(text, name, null); return; }
-      nameDialog(text, name);
+      if (startIn) { pickerSave(text, name, null, alt); return; }
+      /* t32u: o "Salvar como" falhou: se há pasta escolhida, oferece gravar nela (janela do nome) em vez de baixar direto */
+      nameDialog(text, name, alt ? null : (SD.h || null), alt);
     });
   }
+  /* t32u: a pasta escolhida fica em memória (SD.h, carregada ao abrir o app e ao escolher a pasta), então o
+     "Salvar como" / a janela do nome abre dentro do próprio clique, sem esperar o IndexedDB nem queryPermission. */
   function saveTxt(text) {
-    var name = fileName();
-    sdLoad(function (h) {
-      if (!h) { pickerSave(text, name); return; }
-      sdPerm(h, false).then(function (p) {
-        if (S.settings.saveToFolder) {
-          if (p === 'granted') { nameDialog(text, name, h); return; }
-          /* sem permissão agora: pede no clique em Gerar da janela do nome; se negar, baixa normal */
-          nameDialog(text, name, h); return;
-        }
-        pickerSave(text, name, h);   /* startIn não grava nada; se o navegador recusar, o Salvar como abre como antes */
-      }, function () { pickerSave(text, name); });
-    });
+    var name = fileName(), h;
+    if (!SD.loaded) { sdLoad(function () { saveTxt(text); }); return; }
+    h = SD.h;
+    if (!h) { pickerSave(text, name); return; }
+    if (S.settings.saveToFolder) { nameDialog(text, name, h); return; }   /* sem permissão agora: pede no clique em Gerar da janela do nome */
+    pickerSave(text, name, h);   /* startIn não grava nada; se o navegador recusar, o Salvar como abre como antes */
   }
   /* Copiar / Gerar: one single review step (critical lines + empty fields), or none if nothing is pending */
   function output(kind) {
@@ -256,7 +258,7 @@ UFUI.part('ui-output', function (UI, R) {
     var nf = unf.length + ' campo(s) vazio(s).';
     if (!items.length) {   /* only empty fields */
       modal('Campos vazios', '<p>' + nf + '</p>', [
-        { label: verb + ' assim mesmo', cls: 'btn-quiet', click: function () { finish(); return false; } },
+        { label: verb + ' assim mesmo', cls: 'btn-anyway', click: function () { finish(); return false; } },
         { label: 'Voltar e preencher', cls: 'btn-primary', focus: true, click: function () { backToFields(); return false; } }
       ]);
       return;
@@ -273,7 +275,7 @@ UFUI.part('ui-output', function (UI, R) {
     }
     if (unf.length) {
       html += '<div class="chk-fields">' + nf + ' <button type="button" class="btn btn-primary" data-a="fill">Voltar e preencher</button>' +
-        '<button type="button" class="btn btn-quiet" data-a="anyway" disabled title="Disponível quando não houver linhas críticas pendentes">' + verb + ' assim mesmo</button></div>';
+        '<button type="button" class="btn btn-anyway" data-a="anyway" disabled title="Disponível quando não houver linhas críticas pendentes">' + verb + ' assim mesmo</button></div>';
     }
     modal('Linhas críticas — revisão obrigatória', html, [{ label: 'Cancelar' }]);
     on($('modalBody'), 'click', function (e) {
