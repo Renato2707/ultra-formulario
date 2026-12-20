@@ -4,7 +4,8 @@
 - Configurações: escolher pasta (showDirectoryPicker), nome da pasta, remover pasta, opção "Salvar direto na pasta escolhida".
 - Salvar direto: janela do nome do arquivo; Gerar grava na pasta escolhida; Cancelar não grava nada.
 - Sem a opção: a pasta escolhida é o startIn do "Salvar como".
-- Sem permissão, permissão negada, erro de gravação ou navegador sem as APIs: volta ao comportamento anterior.
+- Navegador sem as APIs: volta ao comportamento anterior.
+- t32u: permissão negada ou erro de gravação com "salvar direto": abre o Salvar como em vez de baixar em Downloads sem perguntar.
 Banco genérico embutido. Uso: python test/t31u_test.py (precisa playwright + chromium)."""
 import os, sys, tempfile
 from playwright.sync_api import sync_playwright
@@ -134,20 +135,20 @@ with sync_playwright() as p:
     ck('5 permissão pedida e arquivo gravado na pasta', pg.evaluate('window.__req') >= 1 and len(pg.evaluate('window.__files')) == 1, (pg.evaluate('window.__req'), pg.evaluate('window.__files')))
     pg.close()
 
-    # 6) permissão negada: baixa normal
+    # 6) permissão negada: t32u não baixa mais em Downloads sem perguntar; abre o Salvar como
     pg = fresh(b, {'perm': 'prompt', 'grantOnRequest': False}); settings(pg); pg.click('#stSavePick'); pg.wait_for_timeout(500)
     pg.check('#st_saveToFolder'); save_settings(pg)
-    gen(pg)
-    with pg.expect_download() as d: pg.click('#genOk')
-    ck('6 permissão negada: download normal com o nome', d.value.suggested_filename.endswith('.txt') and len(pg.evaluate('window.__files')) == 0, d.value.suggested_filename)
+    gen(pg); pg.click('#genOk'); pg.wait_for_timeout(800)
+    pick = pg.evaluate('window.__pick')
+    ck('6 permissão negada: abre o Salvar como (nada baixado em Downloads sem perguntar)', len(pick) == 1 and not pg.downloads and len(pg.evaluate('window.__files')) == 0, (pick, len(pg.downloads)))
     pg.close()
 
-    # 7) erro ao gravar na pasta: download normal
+    # 7) erro ao gravar na pasta: t32u abre o Salvar como em vez de baixar sem perguntar
     pg = fresh(b, {'writeFail': True}); settings(pg); pg.click('#stSavePick'); pg.wait_for_timeout(500)
     pg.check('#st_saveToFolder'); save_settings(pg)
-    gen(pg)
-    with pg.expect_download() as d: pg.click('#genOk')
-    ck('7 falha ao gravar na pasta: download normal', d.value.suggested_filename.endswith('.txt'))
+    gen(pg); pg.click('#genOk'); pg.wait_for_timeout(800)
+    pick = pg.evaluate('window.__pick')
+    ck('7 falha ao gravar na pasta: abre o Salvar como (nada baixado em Downloads sem perguntar)', len(pick) == 1 and not pg.downloads, (pick, len(pg.downloads)))
     pg.close()
 
     # 8) pasta sem permissão e sem salvar direto: Salvar como sem startIn
