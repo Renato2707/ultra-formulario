@@ -11,6 +11,14 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t34u] t34u: a calculadora não tira a marca da linha crítica ao preencher a IG pelo peso fetal — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+- **Queixa**: no modelo Obstétrica de 2º ou 3º trimestre, com "IG pelo PFE" ligada, a linha "Idade gestacional estimada pelo peso fetal" ficava preenchida e o rodapé mostrava menos linhas críticas do que o modelo tem. O azul na linha era a seleção do texto, não a marca crítica (sublinhado vermelho).
+- **Causa** (`js/ui-fields.js`, `critFix`): ao completar a biometria, a calculadora reescreve várias linhas no mesmo passo (peso, IG composta, IG pelo PFE, percentis). A correção das marcas tratava isso como Enter ou colar (2 ou mais linhas mudadas). A linha crítica da IG pelo PFE já não tinha o texto antigo, e o único trecho igual no fim era o ponto final, que não conta como palavra. A marca `crit` era tirada. A linha preenchida deixava de ser pendente e podia sair no laudo sem a revisão obrigatória. O mesmo acontecia ao mudar uma medida depois, e também se a linha já tinha sido confirmada: a confirmação caía e a marca sumia, em vez de a linha voltar a pendente.
+- **Mudança**: se o número de linhas e as próprias linhas (`<div>`) são os mesmos, a edição foi só de texto (calculadora ou digitação). As marcas ficam. Enter, colar e apagar linhas continuam com a regra anterior.
+- **Testes**: `test/t34u_test.py` (banco genérico): preencher com a calculadora ligada, mudar medida, digitar no campo, confirmar e recalcular, desfazer/refazer, colar, recarregar o modelo, linha vazia, ligar a calculadora depois de preencher.
+- **Suíte**: `t34u_test.py` 24/24. Na rodada completa, 42/43 arquivos; `c6f_test.py` 26/27 (oscila na rodada completa e passa 27/27 sozinho, como já ocorria) e `d3_test.py` 32/34 na rodada completa, 34/34 sozinho. Casos da rodada completa: 2149/2152.
+
 ## [etapa-t32u] t32u + t33u: "Gerar/Copiar assim mesmo" e pasta escolhida para salvar — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 - **t32u** (`js/ui-output.js`, `css/app.css`): "Gerar/Copiar assim mesmo" deixa de usar o estilo discreto (sem borda, cinza, fonte 12px), que parecia desativado mesmo quando podia ser clicado, principalmente na janela "Campos vazios". Passa a ter a aparência dos outros botões (30 px, borda, canto 4px, sem negrito). Continua desativado só enquanto houver linha crítica pendente (a revisão obrigatória não pode ser pulada); depois de revisar todas, fica ativo e gera/copia.

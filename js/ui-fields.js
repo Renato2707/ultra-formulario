@@ -61,6 +61,14 @@ UFUI.part('ui-fields', function (UI, R) {
       }
     }
     if (!old.length) { return; }
+    /* t34u: a calculadora reescreve várias linhas no mesmo passo (PFE, IG composta, IG pelo PFE, percentis).
+       As <div> continuam as mesmas: não é Enter nem colar. Sem isto o trecho do meio tem 2+ linhas, a linha
+       crítica da IG pelo PFE deixa de bater com o texto antigo e a marca `crit` é tirada (o rodapé cai de 4 para 3). */
+    if (now.length === old.length) {
+      var sameEl = true, si;
+      for (si = 0; si < now.length; si++) { if (now[si] !== old[si].el) { sameEl = false; break; } }
+      if (sameEl) { return; }
+    }
     while (h < old.length && h < now.length && old[h].el === now[h] && old[h].t === lineText(now[h])) { h++; }
     while (e < old.length - h && e < now.length - h && old[old.length - 1 - e].el === now[now.length - 1 - e] && old[old.length - 1 - e].t === lineText(now[now.length - 1 - e])) { e++; }
     /* lote: an edit that leaves 2+ lines (Enter, multi-line paste/typing over a selection): the browser copies the
