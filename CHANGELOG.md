@@ -11,6 +11,14 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t35u] t35u: o campo de preenchimento não some ao inserir frase abaixo do parágrafo — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+- **Queixa**: no modelo Transvaginal (padrão), o parágrafo do endométrio tinha um campo vazio entre "de" e "mm". Depois de inserir a frase "Saco 0" logo abaixo, o campo desaparecia e ficava só o espaço ("de   mm").
+- **Causa** (`js/ui-editor.js`, `insertBlock`): o clique no campo vazio seleciona o placeholder inteiro (D3c); o duplo clique no campo preenchido seleciona o valor. Inserir a frase no cursor chamava `execCommand('delete')` nessa seleção. No Chromium/Edge, apagar o texto inteiro do campo tira o `<span class="fld">`. O mesmo acontecia com campo de texto, decimal, escolha, linha crítica, dois campos no mesmo parágrafo e com a inserção de linhas da calculadora.
+- **Mudança**: se a seleção está só dentro de um campo (texto do campo ou o chip da escolha), a inserção recolhe o cursor e não apaga o campo. Seleção de texto comum e `@@SUBSTITUI` do parágrafo padrão continuam como antes.
+- **Testes**: `test/t35u_test.py` (banco genérico): cenário da captura (campo vazio + frase de outro exame abaixo), caret no fim/início, campo preenchido, dois campos, linha crítica, `@@ABAIXO_DE`, `@@SUBSTITUI`, desfazer/refazer, frase com campo, texto/decimal/escolha, inserção da calculadora, campo esvaziado de novo.
+- **Suíte**: `t35u_test.py` 30/30. Na rodada completa, 43/44 arquivos; `c6o_test.py` falhou ao recarregar a pasta (`srcLines` ainda indefinido) e passou 43/43 sozinho. Casos da rodada completa: 2139/2139 nos arquivos que imprimiram contagem.
+
 ## [etapa-t34u] t34u: a calculadora não tira a marca da linha crítica ao preencher a IG pelo peso fetal — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 - **Queixa**: no modelo Obstétrica de 2º ou 3º trimestre, com "IG pelo PFE" ligada, a linha "Idade gestacional estimada pelo peso fetal" ficava preenchida e o rodapé mostrava menos linhas críticas do que o modelo tem. O azul na linha era a seleção do texto, não a marca crítica (sublinhado vermelho).

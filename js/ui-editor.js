@@ -165,13 +165,38 @@ UFUI.part('ui-editor', function (UI, R) {
     var lk = !!UI.histLock; if (lk) { UI.histLock(); }
     try { insertBlockNow(html); } finally { if (lk) { UI.histUnlock(); } }
   }
+  /* t35u: clique no campo vazio (D3c) ou duplo clique no preenchido seleciona o texto do campo.
+     insertBlock apagava essa seleção com execCommand('delete'); o Chromium/Edge tira o <span class="fld">
+     e o campo some (fica só o espaço entre o texto vizinho). Inserir frase ou linha nova não deve
+     apagar o campo: a seleção que está só dentro de um campo é recolhida, sem delete. */
+  function rangeField(r) {
+    var n, f, c;
+    if (!r || r.collapsed) { return null; }
+    n = r.commonAncestorContainer;
+    if (n && n.nodeType === 3) { n = n.parentNode; }
+    f = closest(n, function (x) { return hasCls(x, 'fld'); }, editor);
+    if (f) { return f; }
+    /* escolha ainda não feita: o clique faz selectNode no chip, o range fica no <div> pai */
+    if (r.startContainer === r.endContainer && r.startContainer.nodeType === 1 && r.endOffset === r.startOffset + 1) {
+      c = r.startContainer.childNodes[r.startOffset];
+      if (c && c.nodeType === 1 && hasCls(c, 'fld') && editor.contains(c)) { return c; }
+    }
+    return null;
+  }
   function insertBlockNow(html) {
     clearRepMarks();
     ensureNotEmpty();
     var w = $('editorWrap'), top = w.scrollTop;
     var r = normalizeRange(restoreRange());
     setRange(r);
-    if (!r.collapsed) { exec('delete'); r = window.getSelection().getRangeAt(0); }
+    if (!r.collapsed) {
+      var keepFld = rangeField(r);
+      if (keepFld) {
+        r = document.createRange(); r.selectNodeContents(keepFld); r.collapse(false); setRange(r);
+      } else {
+        exec('delete'); r = window.getSelection().getRangeAt(0);
+      }
+    }
     var line = lineOf(r.startContainer);
     /* lote: caret right in the editor box (empty report, or between lines): use the EMPTY line beside it, so the
        inserted text takes that line instead of opening a new one under it (no blank line left before the text) */
