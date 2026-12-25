@@ -136,6 +136,7 @@ do `LEIA-ME-frases.txt` e os bancos dos testes são genéricos.
 | `test/t31u_test.py` | t31u: Gerar com id do Salvar como; pasta para salvar nas Configurações; salvar direto na pasta. |
 | `test/t32u_test.py` | t32u/t33u: "Gerar/Copiar assim mesmo" depois da revisão de críticas e com campos vazios; pasta escolhida para salvar, com e sem "salvar direto"; falhas do Salvar como e da pasta sem baixar em Downloads sem perguntar. |
 | `test/t34u_test.py` | t34u: a calculadora preenche a linha crítica da IG pelo peso fetal e a marca crítica permanece. |
+| `test/t35u_test.py` | t35u: inserir frase abaixo de um parágrafo não apaga o campo de preenchimento (vazio ou já preenchido). |
 
 ### Só no pendrive (nunca no GitHub público)
 | Nome | Para que serve |
