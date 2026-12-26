@@ -226,7 +226,8 @@ UFUI.part('ui-output', function (UI, R) {
     if (!cs.pend.length && !cs.instr.length && !warnF) { go(); return; }
     reviewDialog(kind, cs, warnF ? unf : [], go);
   }
-  /* review step (pre-B7 layout): one click per critical line; resolving the LAST line copies/generates automatically */
+  /* review step: one click per critical line; the window stays open after the last item so it can be unclicked.
+     Copy/Generate/Print only happens on the explicit footer button. */
   /* consecutive pending critical lines (adjacent report lines, nothing between) = ONE review item */
   function critGroups(pend) {
     var L = editorLines(), g = [], i, cur = null, ix, last = -2;
@@ -276,6 +277,8 @@ UFUI.part('ui-output', function (UI, R) {
     if (unf.length) {
       html += '<div class="chk-fields">' + nf + ' <button type="button" class="btn btn-primary" data-a="fill">Voltar e preencher</button>' +
         '<button type="button" class="btn btn-anyway" data-a="anyway" disabled title="Disponível quando não houver linhas críticas pendentes">' + verb + ' assim mesmo</button></div>';
+    } else {
+      html += '<div class="chk-fields"><button type="button" class="btn btn-primary" data-a="go" disabled title="Disponível quando não houver linhas críticas pendentes">' + verb + '</button></div>';
     }
     modal('Linhas críticas — revisão obrigatória', html, [{ label: 'Cancelar' }]);
     /* t37u: Confirmar/Remover ficam ativos; o botão clicado ganha contorno e o mesmo clique desfaz */
@@ -312,7 +315,7 @@ UFUI.part('ui-output', function (UI, R) {
       rev[ix].saved = null;
     }
     function syncFoot() {
-      var nu = checkFields().length, any = qsa($('modalBody'), '[data-a=anyway]')[0], cf;
+      var any = qsa($('modalBody'), '[data-a=anyway]')[0], go = qsa($('modalBody'), '[data-a=go]')[0], cf, nu;
       left = pendingLeft();
       if (left > 0) {
         if (any) {
@@ -321,21 +324,24 @@ UFUI.part('ui-output', function (UI, R) {
           cf = qsa($('modalBody'), '.chk-fields')[0];
           if (cf && cf.firstChild && cf.firstChild.nodeType === 3) { cf.firstChild.nodeValue = unf.length + ' campo(s) vazio(s). '; }
         }
+        if (go) { go.disabled = true; go.setAttribute('title', 'Disponível quando não houver linhas críticas pendentes'); }
         return;
       }
-      if (!nu) { finish(); return; }                   /* inside the click: clipboard keeps the user gesture */
-      if (any) {   /* critical lines done: the empty-field choice is now available here (D3), still explicit */
+      /* t37u: a janela fica aberta depois do último item, para ainda dar para desclicar */
+      if (any) {
+        nu = checkFields().length;
         any.disabled = false; any.removeAttribute('title');
         cf = qsa($('modalBody'), '.chk-fields')[0]; if (cf && cf.firstChild && cf.firstChild.nodeType === 3) { cf.firstChild.nodeValue = 'Linhas críticas revisadas. ' + nu + ' campo(s) vazio(s). '; }
         any.focus();
-      } else { backToFields(); }
+      }
+      if (go) { go.disabled = false; go.removeAttribute('title'); go.focus(); }
     }
     on($('modalBody'), 'click', function (e) {
       var b = closest(e.target, function (n) { return n.nodeName === 'BUTTON' && n.getAttribute('data-a'); }, $('modalBody'));
       if (!b || b.disabled) { return; }
       var a = b.getAttribute('data-a');
       if (a === 'fill') { backToFields(); return; }
-      if (a === 'anyway') { finish(); return; }
+      if (a === 'anyway' || a === 'go') { finish(); return; }
       var box = closest(b, function (n) { return hasCls(n, 'chk-item'); }), ix = parseInt(box.getAttribute('data-i'), 10), grp = items[ix], st = rev[ix].st;
       if (a === 'edit') {
         if (st === 'rm') { undoRemove(ix); rev[ix].st = ''; box.removeAttribute('data-st'); setOn(box, ''); }

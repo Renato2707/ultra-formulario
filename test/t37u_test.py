@@ -2,7 +2,8 @@
 """t37u: revisão de linhas críticas com contorno e desclicar; peso prostático calculado no laudo.
 - Confirmar/Remover: o botão clicado ganha contorno discreto; clicar de novo desfaz; dá para
   trocar Confirmar <-> Remover; Remover desfeito devolve o texto e a marca; o rodapé e o
-  "assim mesmo" acompanham; Desfazer/Refazer do laudo continua.
+  "assim mesmo" acompanham; a janela fica aberta depois do último item, com Copiar/Gerar/Imprimir
+  explícito; Desfazer/Refazer do laudo continua.
 - Peso prostático: mesmo elipsoide da C2 (L x AP x T x 0,523), medidas em mm ou cm, na linha
   da próstata e o campo em g na linha seguinte; atualiza ao mudar a medida.
 Banco genérico embutido (nenhum texto do banco real, nenhum dado de paciente).
@@ -23,6 +24,22 @@ Relatório:
 
 Linha comum de teste.
 Medida de teste: * mm.
+
+*****Linha crítica alfa de teste.
+
+Linha comum entre as críticas.
+
+*****Linha crítica beta de teste.
+
+Considerações gerais: texto final.
+
+@@TEMPLATE Revisao Sem Campo Teste
+REVISAO SEM CAMPO TESTE
+Técnica: texto genérico.
+
+Relatório:
+
+Linha comum de teste.
 
 *****Linha crítica alfa de teste.
 
@@ -74,6 +91,7 @@ MREV = 'Revisao Teste (padrão)'
 MPR = 'Prostata Abdominal Teste (padrão)'
 MPRCM = 'Prostata Cm Teste'
 MPRSL = 'Prostata Mesma Linha Teste'
+MSEM = 'Revisao Sem Campo Teste'
 ALFA = u'Linha crítica alfa de teste.'
 BETA = u'Linha crítica beta de teste.'
 
@@ -293,6 +311,56 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     copied = pg.evaluate('navigator.clipboard.readText()')
     ck('4 Copiar assim mesmo copia o laudo revisado', ALFA in copied and BETA in copied, copied)
+    pg.close()
+
+    # ===== 4b) sem campos vazios: janela fica aberta; Copiar explícito; desclicar o último item =====
+    pg = fresh(b, MSEM)
+    open_copy(pg)
+    ck('4b sem campos: botão Copiar no rodapé, ainda desativado', pg.locator('[data-a=go]').count() == 1 and pg.locator('[data-a=go]').is_disabled() and pg.locator('[data-a=go]').inner_text().strip() == 'Copiar')
+    ck('4b sem campos: não há "assim mesmo"', pg.locator('[data-a=anyway]').count() == 0)
+    item(pg, 0).locator('[data-a=ok]').click()
+    pg.wait_for_timeout(200)
+    item(pg, 1).locator('[data-a=ok]').click()
+    pg.wait_for_timeout(250)
+    ck('4b último Confirmar mantém a revisão aberta', pg.is_visible('#modalBack') and pg.inner_text('#modalTitle').startswith(u'Linhas críticas'))
+    ck('4b nada copiado só por revisar o último item', pg.evaluate('navigator.clipboard.readText()') == 'VAZIO')
+    ck('4b Copiar fica ativo e o último Confirmar continua com contorno', not pg.locator('[data-a=go]').is_disabled() and btn_on(pg, 1, 'ok'))
+    item(pg, 1).locator('[data-a=ok]').click()
+    pg.wait_for_timeout(250)
+    ck('4b desclicar o último item volta a pendente e desativa Copiar', pend(pg) == 1 and pg.locator('[data-a=go]').is_disabled() and not btn_on(pg, 1, 'ok'), pend(pg))
+    item(pg, 1).locator('[data-a=rm]').click()
+    pg.wait_for_timeout(250)
+    ck('4b Remover o último item também mantém a janela e libera Copiar', pg.is_visible('#modalBack') and not pg.locator('[data-a=go]').is_disabled() and BETA not in report(pg), report(pg))
+    item(pg, 1).locator('[data-a=rm]').click()
+    pg.wait_for_timeout(250)
+    ck('4b desclicar Remover do último item restaura texto e marca', BETA in report(pg) and pend(pg) == 1 and pg.locator('[data-a=go]').is_disabled(), (report(pg), pend(pg)))
+    item(pg, 1).locator('[data-a=ok]').click()
+    pg.wait_for_timeout(200)
+    pg.locator('[data-a=go]').click()
+    pg.wait_for_timeout(300)
+    copied = pg.evaluate('navigator.clipboard.readText()')
+    ck('4b Copiar no rodapé copia e fecha a janela', ALFA in copied and BETA in copied and pg.evaluate("document.getElementById('modalBack').hidden"), copied)
+    pg.close()
+
+    # ===== 4c) aviso de campos vazios desligado: mesmo botão explícito =====
+    pg = fresh(b, MREV)
+    pg.evaluate('UFTest.S.settings.warnFields = false')
+    open_copy(pg)
+    ck('4c aviso desligado: Copiar explícito, sem "assim mesmo"', pg.locator('[data-a=go]').count() == 1 and pg.locator('[data-a=anyway]').count() == 0)
+    item(pg, 0).locator('[data-a=ok]').click(); pg.wait_for_timeout(150)
+    item(pg, 1).locator('[data-a=ok]').click(); pg.wait_for_timeout(200)
+    ck('4c último item não copia sozinho', pg.is_visible('#modalBack') and pg.evaluate('navigator.clipboard.readText()') == 'VAZIO' and not pg.locator('[data-a=go]').is_disabled())
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    ck('4c Cancelar/Escape fecha sem copiar', pg.evaluate("document.getElementById('modalBack').hidden") and pg.evaluate('navigator.clipboard.readText()') == 'VAZIO')
+    pg.close()
+
+    # ===== 4d) Gerar e Imprimir usam o mesmo botão explícito =====
+    pg = fresh(b, MSEM)
+    pg.click('#btnGen'); pg.wait_for_timeout(300)
+    ck('4d Gerar: botão do rodapé diz Gerar e começa desativado', pg.locator('[data-a=go]').inner_text().strip() == 'Gerar' and pg.locator('[data-a=go]').is_disabled())
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+    pg.click('#btnPrint'); pg.wait_for_timeout(300)
+    ck('4d Imprimir: botão do rodapé diz Imprimir e começa desativado', pg.locator('[data-a=go]').inner_text().strip() == 'Imprimir' and pg.locator('[data-a=go]').is_disabled())
     pg.close()
 
     # ===== 5) Editar =====
