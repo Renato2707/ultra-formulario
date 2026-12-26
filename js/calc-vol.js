@@ -1,7 +1,7 @@
-/* UFCalcVol (etapa C2): cálculo em tempo real dentro do laudo. Só duas fórmulas, ambas
-   fornecidas pelo médico responsável:
+/* UFCalcVol (etapa C2): cálculo em tempo real dentro do laudo. Fórmulas já adotadas:
    - volume (elipsoide): L x AP x T x 0,523 com medidas em mm, / 1000 -> cm³, inteiro;
-   - índice esplênico triplanar: C x L x E em cm -> inteiro (V.R. do banco).
+   - índice esplênico triplanar: C x L x E em cm -> inteiro (V.R. do banco);
+   - peso prostático: o mesmo elipsoide (g ≈ cm³), medidas em mm ou cm.
    Só preenche campos que JÁ existem no texto; nunca cria campo. ES5 estrito. */
 (function () {
   'use strict';
@@ -122,8 +122,20 @@
         for (i = 0; i < toks.length; i++) {
           if (!toks[i].f || !isNumFld(toks[i].f)) { continue; }
           after = nextText(toks, i);
-          if (!/^\s*cm(³|3)/.test(after)) { continue; }
           v = toks[i].f; before = textOf(toks, 0, i);
+          if (/^\s*(g|gramas)\b/i.test(after) && /peso\s+prost/i.test(before)) {
+            /* t37u: "Peso prostático estimado em ___ g" — o campo é em gramas, não em cm³ */
+            cand.push('peso');
+            tr = triple(toks, 0, i);
+            if (!tr && si > 0) { tr = triple(ss[si - 1], 0, ss[si - 1].length); }
+            if (!tr && si === 0 && li > 0) {
+              prevLast = sentences(L[li - 1]); prevLast = prevLast[prevLast.length - 1];
+              if (prevLast) { tr = triple(prevLast, 0, prevLast.length); }
+            }
+            if (tr) { pairs.push({ v: v, tr: tr, kind: 'vol' }); }   /* mesmo elipsoide da C2; g ≈ cm³ */
+            continue;
+          }
+          if (!/^\s*cm(³|3)/.test(after)) { continue; }
           kind = /índice\s+esplênico|indice\s+esplenico/i.test(before) ? 'ie' : 'vol';
           if (kind === 'vol' && !/volume|~/i.test(before)) { continue; }
           cand.push(kind); if (kind === 'vol') { candF.push({ v: toks[i].f, line: textOf(L[li], 0, L[li].length) }); }
@@ -265,7 +277,7 @@
     UFCalc.register({ id: 'auto', title: 'Volume', build: function (b) {
       secBody = b;
       toggles.unshift({ id: 'ucAuto', label: 'Volume e índice esplênico', checked: true, fn: function (v) { api.setEnabled(v); }, card: 'auto',
-        info: 'Volume = L × AP × T × 0,523 (mm → cm³); tireoide = soma dos lobos, sem o istmo. Índice esplênico = C × L × E (cm).', status: volStatus });
+        info: 'Volume = L × AP × T × 0,523 (mm → cm³); tireoide = soma dos lobos, sem o istmo. Índice esplênico = C × L × E (cm). Peso prostático = o mesmo elipsoide, em g.', status: volStatus });
       setTimeout(refresh, 0);
       if (UFCalc.onEditorChange) { UFCalc.onEditorChange(refresh); }
       if (UFCalc.onIgChange) { UFCalc.onIgChange(function () { setTimeout(refresh, 0); }); }

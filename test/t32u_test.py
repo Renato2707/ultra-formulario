@@ -87,11 +87,17 @@ def choose_folder(pg, direct=False):
 def title(pg): return pg.evaluate("document.getElementById('modalBack').hidden ? '' : document.getElementById('modalTitle').textContent")
 def gen(pg, btn='#btnGen'): pg.click(btn); pg.wait_for_timeout(700)
 def confirm_all(pg):
+    """t37u: Confirmar/Remover continuam clicáveis depois de usados; só resolve o que ainda está pendente."""
     for k in range(8):
-        if pg.query_selector('#modalBody [data-a=ok]:not([disabled]), #modalBody [data-a=rm]:not([disabled])'):
-            sel = '#modalBody [data-a=ok]:not([disabled])' if pg.query_selector('#modalBody [data-a=ok]:not([disabled])') else '#modalBody [data-a=rm]:not([disabled])'
-            pg.click(sel); pg.wait_for_timeout(300)
-        else: break
+        pending = '#modalBody .chk-item:not([data-st="ok"]):not([data-st="rm"])'
+        ok = pg.query_selector(pending + ' [data-a=ok]')
+        rm = pg.query_selector(pending + ' [data-a=rm]')
+        if ok:
+            ok.click(); pg.wait_for_timeout(300)
+        elif rm:
+            rm.click(); pg.wait_for_timeout(300)
+        else:
+            break
 def fill_fields(pg):
     pg.evaluate("""() => { var f = document.querySelectorAll('#editor .fld'); for (var i = 0; i < f.length; i++) { f[i].textContent = '10'; }
       var c = document.querySelectorAll('#editor .crit-field, #editor [data-crit]'); }""")
