@@ -11,6 +11,17 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t37u] t37u: revisão de críticas com contorno e desclicar; peso prostático calculado no laudo — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+- **Queixa 1**: na janela "Linhas críticas — revisão obrigatória", depois de Confirmar ou Remover, o botão não mostrava o clique e não dava para desfazer na hora.
+- **Causa** (`js/ui-output.js`): o clique marcava o item como feito, desativava Confirmar/Editar/Remover e, na última linha, copiava/gerava (ou liberava "assim mesmo"). Não havia como desclicar.
+- **Mudança**: o item permanece na janela. Confirmar ou Remover deixa um contorno discreto no botão clicado. Clicar de novo no mesmo botão desfaz: a confirmação cai, ou a linha removida volta com o texto e a marca. Clicar no outro botão desfaz o anterior e aplica o novo. Editar continua fechando a janela; se a linha tinha sido removida, ela volta antes. O rodapé de pendências e o "assim mesmo" acompanham o que ainda falta revisar. Sem campos vazios, a última revisão ainda copia/gera no mesmo clique.
+- **Queixa 2**: no modelo de próstata, "Peso prostático estimado em ___ g" não era preenchido depois das medidas `35 x 40 x 35 mm`.
+- **Causa** (`js/calc-vol.js`): o cálculo só reconhecia campo seguido de `cm³` e texto com "volume" ou "~". A linha do peso está em gramas, na linha seguinte às medidas, e começa com "Peso".
+- **Mudança**: reconhece "Peso prostático … ___ g" (ou gramas), pega o trio de medidas na mesma frase, na frase anterior ou na linha anterior, e preenche com o mesmo elipsoide já usado no volume (L × AP × T × 0,523; g ≈ cm³). Aceita medidas em mm ou cm. Volume em cm³ e as outras calculadoras ficam iguais.
+- **Testes**: `test/t37u_test.py` (banco genérico): confirmar + contorno + desclicar, remover + restaurar texto/marca, alternar, liberação do "assim mesmo", Editar, Desfazer/Refazer, peso em mm/cm, mesma linha, mudança de medida.
+- **Suíte**: `t37u_test.py` 61/61. Na rodada completa, 44/45 arquivos; `c6o_test.py` falhou ao recarregar a pasta (`srcLines` ainda indefinido) e, sozinho, parou no mesmo ponto de pasta desconectada que também falha em `main` neste ambiente. Casos da rodada completa: 2200/2200 nos arquivos que imprimiram contagem.
+
 ## [etapa-t35u] t35u: o campo de preenchimento não some ao inserir frase abaixo do parágrafo — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 - **Queixa**: no modelo Transvaginal (padrão), o parágrafo do endométrio tinha um campo vazio entre "de" e "mm". Depois de inserir a frase "Saco 0" logo abaixo, o campo desaparecia e ficava só o espaço ("de   mm").

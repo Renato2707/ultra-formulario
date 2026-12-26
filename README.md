@@ -75,7 +75,7 @@ do `LEIA-ME-frases.txt` e os bancos dos testes são genéricos.
 | `js/ui-history.js` | Histórico de pesquisas e alguns atalhos de teclado (Ctrl+P). |
 | `js/ui-sessions.js` | Título da aba e sessões de abas (abrir várias abas de uma vez). |
 | `js/calc.js` | Painel de calculadoras: calculadora livre e IG relatada. |
-| `js/calc-vol.js` | Volumes (elipsoide), índice esplênico e volume da tireoide; utilidades das outras calculadoras. |
+| `js/calc-vol.js` | Volumes (elipsoide), índice esplênico, volume da tireoide e peso prostático; utilidades das outras calculadoras. |
 | `js/calc-bio.js` | Biometria fetal: PFE, IG composta, IG pelo PFE e percentis Hadlock. |
 | `js/calc-dop.js` | Doppler obstétrico: relações e RCP com p5 de Ebbing. |
 | `js/calc-tirads.js` | ACR TI-RADS. |
@@ -137,6 +137,7 @@ do `LEIA-ME-frases.txt` e os bancos dos testes são genéricos.
 | `test/t32u_test.py` | t32u/t33u: "Gerar/Copiar assim mesmo" depois da revisão de críticas e com campos vazios; pasta escolhida para salvar, com e sem "salvar direto"; falhas do Salvar como e da pasta sem baixar em Downloads sem perguntar. |
 | `test/t34u_test.py` | t34u: a calculadora preenche a linha crítica da IG pelo peso fetal e a marca crítica permanece. |
 | `test/t35u_test.py` | t35u: inserir frase abaixo de um parágrafo não apaga o campo de preenchimento (vazio ou já preenchido). |
+| `test/t37u_test.py` | t37u: revisão de críticas com contorno e desclicar; peso prostático calculado no laudo (mm/cm). |
 
 ### Só no pendrive (nunca no GitHub público)
 | Nome | Para que serve |

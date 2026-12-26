@@ -4,8 +4,8 @@
  */
 UFUI.part('ui-output', function (UI, R) {
   'use strict';
-  var $, on, esc, hasCls, addCls, closest, qsa, trim, foldKeep, stripAccents, toast, S, editor, modal,
-      closeModal, getModel, textLines, lineText, keepInView, removeLines, critState, checkFields, printNow,
+  var $, on, esc, hasCls, addCls, rmCls, closest, qsa, trim, foldKeep, stripAccents, toast, S, editor, modal,
+      closeModal, getModel, textLines, lineText, keepInView, removeLines, restoreRemoval, critState, checkFields, printNow,
       afterChange, gotoLine, focusField, closePopup, isBlankLine, editorLines, saveSettings;   /* de outros arquivos ui-*.js (ligados abaixo) */
   UI.normalize = normalize; UI.reportText = reportText; UI.copyPlain = copyPlain; UI.output = output;
   UI.critGroups = critGroups; UI.removeGroup = removeGroup; UI.clearRepMarks = clearRepMarks;
@@ -278,28 +278,79 @@ UFUI.part('ui-output', function (UI, R) {
         '<button type="button" class="btn btn-anyway" data-a="anyway" disabled title="Disponível quando não houver linhas críticas pendentes">' + verb + ' assim mesmo</button></div>';
     }
     modal('Linhas críticas — revisão obrigatória', html, [{ label: 'Cancelar' }]);
+    /* t37u: Confirmar/Remover ficam ativos; o botão clicado ganha contorno e o mesmo clique desfaz */
+    var rev = [];
+    for (i = 0; i < items.length; i++) { rev.push({ st: '', saved: null }); }
+    function setOn(box, which) {
+      var bs = box.getElementsByTagName('button'), k, act;
+      for (k = 0; k < bs.length; k++) {
+        act = bs[k].getAttribute('data-a');
+        if (which && act === which) { addCls(bs[k], 'on'); } else { rmCls(bs[k], 'on'); }
+      }
+    }
+    function pendingLeft() {
+      var n = 0, k;
+      for (k = 0; k < rev.length; k++) { if (!rev[k].st) { n++; } }
+      return n;
+    }
+    function unconfirm(grp) {
+      var q, el;
+      for (q = 0; q < grp.length; q++) {
+        el = grp[q];
+        if (!el || !editor.contains(el)) { continue; }
+        rmCls(el, 'crit-ok'); el.removeAttribute('data-res'); el.removeAttribute('data-conf');
+      }
+    }
+    function confirmGrp(grp) {
+      var q;
+      for (q = 0; q < grp.length; q++) { addCls(grp[q], 'crit-ok'); grp[q].setAttribute('data-res', 'confirmado'); grp[q].setAttribute('data-conf', lineText(grp[q])); }
+      afterChange(true);   /* t30u: a confirmação entra no histórico de Desfazer */
+    }
+    function undoRemove(ix) {
+      if (!rev[ix].saved) { return; }
+      restoreRemoval(rev[ix].saved);
+      rev[ix].saved = null;
+    }
+    function syncFoot() {
+      var nu = checkFields().length, any = qsa($('modalBody'), '[data-a=anyway]')[0], cf;
+      left = pendingLeft();
+      if (left > 0) {
+        if (any) {
+          any.disabled = true;
+          any.setAttribute('title', 'Disponível quando não houver linhas críticas pendentes');
+          cf = qsa($('modalBody'), '.chk-fields')[0];
+          if (cf && cf.firstChild && cf.firstChild.nodeType === 3) { cf.firstChild.nodeValue = unf.length + ' campo(s) vazio(s). '; }
+        }
+        return;
+      }
+      if (!nu) { finish(); return; }                   /* inside the click: clipboard keeps the user gesture */
+      if (any) {   /* critical lines done: the empty-field choice is now available here (D3), still explicit */
+        any.disabled = false; any.removeAttribute('title');
+        cf = qsa($('modalBody'), '.chk-fields')[0]; if (cf && cf.firstChild && cf.firstChild.nodeType === 3) { cf.firstChild.nodeValue = 'Linhas críticas revisadas. ' + nu + ' campo(s) vazio(s). '; }
+        any.focus();
+      } else { backToFields(); }
+    }
     on($('modalBody'), 'click', function (e) {
       var b = closest(e.target, function (n) { return n.nodeName === 'BUTTON' && n.getAttribute('data-a'); }, $('modalBody'));
       if (!b || b.disabled) { return; }
       var a = b.getAttribute('data-a');
       if (a === 'fill') { backToFields(); return; }
       if (a === 'anyway') { finish(); return; }
-      var box = closest(b, function (n) { return hasCls(n, 'chk-item'); }), grp = items[parseInt(box.getAttribute('data-i'), 10)], q;
-      if (a === 'edit') { closeModal(); gotoLine(grp[0]); return; }
-      if (a === 'ok') { for (q = 0; q < grp.length; q++) { addCls(grp[q], 'crit-ok'); grp[q].setAttribute('data-res', 'confirmado'); grp[q].setAttribute('data-conf', lineText(grp[q])); } }
-      if (a === 'ok') { afterChange(true); }   /* t30u: a confirmação entra no histórico de Desfazer */
-      else if (a === 'rm') { removeGroup(grp); }
-      addCls(box, 'done');
-      var bs = box.getElementsByTagName('button'), k; for (k = 0; k < bs.length; k++) { bs[k].disabled = true; }
-      left--;
-      if (left <= 0) {
-        var nu = checkFields().length, any = qsa($('modalBody'), '[data-a=anyway]')[0];
-        if (!nu) { finish(); return; }                   /* inside the click: clipboard keeps the user gesture */
-        if (any) {   /* critical lines done: the empty-field choice is now available here (D3), still explicit */
-          any.disabled = false; any.removeAttribute('title');
-          var cf = qsa($('modalBody'), '.chk-fields')[0]; if (cf && cf.firstChild && cf.firstChild.nodeType === 3) { cf.firstChild.nodeValue = 'Linhas críticas revisadas. ' + nu + ' campo(s) vazio(s). '; }
-          any.focus();
-        } else { backToFields(); }
+      var box = closest(b, function (n) { return hasCls(n, 'chk-item'); }), ix = parseInt(box.getAttribute('data-i'), 10), grp = items[ix], st = rev[ix].st;
+      if (a === 'edit') {
+        if (st === 'rm') { undoRemove(ix); rev[ix].st = ''; box.removeAttribute('data-st'); setOn(box, ''); }
+        closeModal(); gotoLine(grp[0]); return;
+      }
+      if (a === 'ok') {
+        if (st === 'ok') { unconfirm(grp); afterChange(true); rev[ix].st = ''; box.removeAttribute('data-st'); setOn(box, ''); try { b.blur(); } catch (x) {} syncFoot(); return; }
+        if (st === 'rm') { undoRemove(ix); }
+        confirmGrp(grp); rev[ix].st = 'ok'; box.setAttribute('data-st', 'ok'); setOn(box, 'ok'); try { b.blur(); } catch (x) {} syncFoot(); return;
+      }
+      if (a === 'rm') {
+        if (st === 'rm') { undoRemove(ix); rev[ix].st = ''; box.removeAttribute('data-st'); setOn(box, ''); try { b.blur(); } catch (x) {} syncFoot(); return; }
+        if (st === 'ok') { unconfirm(grp); }
+        removeGroup(grp); rev[ix].saved = S.lastRemoval;
+        rev[ix].st = 'rm'; box.setAttribute('data-st', 'rm'); setOn(box, 'rm'); try { b.blur(); } catch (x) {} syncFoot();
       }
     });
   }
@@ -351,10 +402,11 @@ UFUI.part('ui-output', function (UI, R) {
   }
 
   return function () {   /* liga os nomes de outros arquivos (antes de rodar qualquer parte) */
-    $ = UI.$; on = UI.on; esc = UI.esc; hasCls = UI.hasCls; addCls = UI.addCls; closest = UI.closest;
+    $ = UI.$; on = UI.on; esc = UI.esc; hasCls = UI.hasCls; addCls = UI.addCls; rmCls = UI.rmCls; closest = UI.closest;
     qsa = UI.qsa; trim = UI.trim; foldKeep = UI.foldKeep; stripAccents = UI.stripAccents; toast = UI.toast;
     S = UI.S; editor = UI.editor; modal = UI.modal; closeModal = UI.closeModal; getModel = UI.getModel;
     textLines = UI.textLines; lineText = UI.lineText; keepInView = UI.keepInView; removeLines = UI.removeLines;
+    restoreRemoval = UI.restoreRemoval;
     critState = UI.critState; checkFields = UI.checkFields; printNow = UI.printNow;
     afterChange = UI.afterChange; gotoLine = UI.gotoLine; focusField = UI.focusField;
     closePopup = UI.closePopup; isBlankLine = UI.isBlankLine; editorLines = UI.editorLines;

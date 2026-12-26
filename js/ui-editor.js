@@ -12,7 +12,7 @@ UFUI.part('ui-editor', function (UI, R) {
   UI.setRange = setRange; UI.focusEditor = focusEditor; UI.keepInView = keepInView;
   UI.restoreRange = restoreRange; UI.exec = exec; UI.lineOf = lineOf; UI.ensureNotEmpty = ensureNotEmpty;
   UI.insertBlock = insertBlock; UI.replaceNodeWithHtml = replaceNodeWithHtml; UI.removeLines = removeLines;
-  UI.undoRemoval = undoRemoval; UI.loadIntoEditor = loadIntoEditor;   /* usadas por outros arquivos */
+  UI.undoRemoval = undoRemoval; UI.restoreRemoval = restoreRemoval; UI.loadIntoEditor = loadIntoEditor;   /* usadas por outros arquivos */
 
   /* ================= rendering bank text into editor HTML ================= */
   R(function () {
@@ -259,12 +259,13 @@ UFUI.part('ui-editor', function (UI, R) {
   /* remove whole report lines by direct DOM removal. (Never execCommand('delete') on a selected line: Chrome
      keeps the deleted line's <div> and pulls the NEXT line's text into it, so removing that div afterwards
      also deleted the line below.) Own one-step undo (Ctrl+Z) in S.lastRemoval. */
+  function sibIdx(n) { var k = 0; while (n && n.previousSibling) { n = n.previousSibling; k++; } return k; }
   function removeLines(els) {
     var undo = [], k, el;
     for (k = 0; k < els.length; k++) {
       el = els[k];
       if (!el || !el.parentNode || !editor.contains(el)) { continue; }
-      undo.push({ el: el, par: el.parentNode, next: el.nextSibling });
+      undo.push({ el: el, par: el.parentNode, next: el.nextSibling, prev: el.previousSibling, idx: sibIdx(el) });
     }
     for (k = undo.length - 1; k >= 0; k--) { undo[k].par.removeChild(undo[k].el); }
     /* a wrapper <div> left empty (lines inserted at the end are nested in one) would show as an extra blank line */
@@ -294,6 +295,33 @@ UFUI.part('ui-editor', function (UI, R) {
       put(u[k]);
       if (hasCls(u[k].el, 'crit')) { rmCls(u[k].el, 'crit-ok'); u[k].el.removeAttribute('data-res'); u[k].el.removeAttribute('data-conf'); }
     }
+    afterChange(true);
+    return true;
+  }
+  /* t37u: devolve ao laudo um grupo retirado na revisão (desclicar Remover), no lugar de origem */
+  function restoreRemoval(U) {
+    var k;
+    if (!U || !U.items || !U.items.length) { return false; }
+    function put(x) {
+      var kids, at;
+      if (!x.par) { return; }
+      if (x.next && x.next.parentNode === x.par) { x.par.insertBefore(x.el, x.next); return; }
+      if (x.prev && x.prev.parentNode === x.par) {
+        if (x.prev.nextSibling) { x.par.insertBefore(x.el, x.prev.nextSibling); } else { x.par.appendChild(x.el); }
+        return;
+      }
+      kids = x.par.childNodes; at = typeof x.idx === 'number' ? x.idx : -1;
+      if (at >= 0 && at < kids.length) { x.par.insertBefore(x.el, kids[at]); } else { x.par.appendChild(x.el); }
+    }
+    for (k = U.pre.length - 1; k >= 0; k--) { if (!editor.contains(U.pre[k].par) && U.pre[k].par !== editor) { return false; } put(U.pre[k]); }
+    var u = U.items;
+    for (k = 0; k < u.length; k++) { if (!editor.contains(u[k].par) && u[k].par !== editor) { return false; } }
+    if (editor.childNodes.length === 1 && isBlankLine(editor.firstChild) && u[0].par === editor) { editor.removeChild(editor.firstChild); }
+    for (k = u.length - 1; k >= 0; k--) {
+      put(u[k]);
+      if (hasCls(u[k].el, 'crit')) { rmCls(u[k].el, 'crit-ok'); u[k].el.removeAttribute('data-res'); u[k].el.removeAttribute('data-conf'); }
+    }
+    if (S.lastRemoval === U) { S.lastRemoval = null; }
     afterChange(true);
     return true;
   }
