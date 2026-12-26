@@ -137,7 +137,7 @@ do `LEIA-ME-frases.txt` e os bancos dos testes são genéricos.
 | `test/t32u_test.py` | t32u/t33u: "Gerar/Copiar assim mesmo" depois da revisão de críticas e com campos vazios; pasta escolhida para salvar, com e sem "salvar direto"; falhas do Salvar como e da pasta sem baixar em Downloads sem perguntar. |
 | `test/t34u_test.py` | t34u: a calculadora preenche a linha crítica da IG pelo peso fetal e a marca crítica permanece. |
 | `test/t35u_test.py` | t35u: inserir frase abaixo de um parágrafo não apaga o campo de preenchimento (vazio ou já preenchido). |
-| `test/t37u_test.py` | t37u: revisão de críticas com contorno e desclicar; peso prostático calculado no laudo (mm/cm). |
+| `test/t37u_test.py` | t37u: revisão de críticas com contorno e desclicar; janela aberta depois do último item; peso prostático calculado no laudo (mm/cm). |
 
 ### Só no pendrive (nunca no GitHub público)
 | Nome | Para que serve |

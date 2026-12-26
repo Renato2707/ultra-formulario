@@ -111,6 +111,13 @@ def style(el):
 def resolve_crit_keep_fields(pg):
     """abre Gerar, revisa as críticas e deixa os campos vazios: 'assim mesmo' fica ativo"""
     gen(pg); confirm_all(pg)
+def finish_go(pg):
+    """t37u: sem campos vazios a revisão fica aberta; o Gerar/Copiar do rodapé conclui"""
+    go = pg.query_selector('#modalBody [data-a=go]')
+    if go and not go.is_disabled():
+        go.click(); pg.wait_for_timeout(500)
+def review_and_finish(pg):
+    confirm_all(pg); finish_go(pg)
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ['UF_BROWSER']) if os.environ.get('UF_BROWSER') else p.chromium.launch()
@@ -184,8 +191,8 @@ with sync_playwright() as p:
         choose_folder(pg, direct=False)
         if flow == 'fill':
             fill_fields(pg)
-            # críticas continuam: resolve pela revisão; sem campos vazios gera sozinho ao revisar a última
-            gen(pg); confirm_all(pg); pg.wait_for_timeout(500)
+            # críticas continuam: resolve pela revisão; sem campos vazios o Gerar do rodapé conclui
+            gen(pg); review_and_finish(pg); pg.wait_for_timeout(500)
         elif flow == 'crit_auto':
             gen(pg); confirm_all(pg)
             ab = anyway(pg)
@@ -207,7 +214,7 @@ with sync_playwright() as p:
         pg = fresh(b, {'dirName': 'rascunho'})
         choose_folder(pg, direct=True)
         if flow == 'fill':
-            fill_fields(pg); gen(pg); confirm_all(pg); pg.wait_for_timeout(500)
+            fill_fields(pg); gen(pg); review_and_finish(pg); pg.wait_for_timeout(500)
         elif flow == 'anyway_crit':
             resolve_crit_keep_fields(pg); anyway(pg).click(); pg.wait_for_timeout(800)
         else:
@@ -231,7 +238,7 @@ with sync_playwright() as p:
     for cfg, lab in (({'perm': 'prompt', 'grantOnRequest': False}, 'permissão negada'), ({'writeFail': True}, 'erro de gravação')):
         pg = fresh(b, dict(cfg, dirName='rascunho'))
         choose_folder(pg, direct=True)
-        fill_fields(pg); gen(pg); confirm_all(pg); pg.wait_for_timeout(500)
+        fill_fields(pg); gen(pg); review_and_finish(pg); pg.wait_for_timeout(500)
         if pg.query_selector('#genName'): pg.click('#genOk'); pg.wait_for_timeout(900)
         pk = picks(pg)
         ck('G salvar direto, %s: abre o Salvar como em vez de baixar em Downloads' % lab, len(pk) == 1 and not pg.downloads, (pk, pg.downloads, title(pg)))
@@ -241,7 +248,7 @@ with sync_playwright() as p:
     for err in ('SecurityError', 'TypeError', 'NotAllowedError'):
         pg = fresh(b, {'dirName': 'rascunho', 'failStartIn': err})
         choose_folder(pg, direct=False)
-        fill_fields(pg); gen(pg); confirm_all(pg); pg.wait_for_timeout(800)
+        fill_fields(pg); gen(pg); review_and_finish(pg); pg.wait_for_timeout(800)
         pk = picks(pg)
         ck('H startIn falha (%s): Salvar como tentado de novo sem startIn, nada em Downloads' % err,
            len(pk) == 2 and pk[0]['startIn'] == 'rascunho' and pk[1]['startIn'] is None and not pg.downloads and title(pg) == '', (pk, pg.downloads, title(pg)))
@@ -250,7 +257,7 @@ with sync_playwright() as p:
     # I) Salvar como falha (sem startIn também): janela do nome oferecendo gravar na pasta escolhida
     pg = fresh(b, {'dirName': 'rascunho', 'failPicker': 'SecurityError'})
     choose_folder(pg, direct=False)
-    fill_fields(pg); gen(pg); confirm_all(pg); pg.wait_for_timeout(800)
+    fill_fields(pg); gen(pg); review_and_finish(pg); pg.wait_for_timeout(800)
     ck('I Salvar como falha: abre a janela do nome, nada em Downloads', pg.query_selector('#genName') is not None and not pg.downloads, (title(pg), pg.downloads))
     if pg.query_selector('#genName'): pg.click('#genOk'); pg.wait_for_timeout(800)
     ck('I janela do nome grava na pasta escolhida, nada em Downloads', len(files(pg)) == 1 and not pg.downloads, (files(pg), pg.downloads))
@@ -259,7 +266,7 @@ with sync_playwright() as p:
     # J) cancelar o Salvar como: nada é baixado
     pg = fresh(b, {'dirName': 'rascunho', 'abortPicker': True})
     choose_folder(pg, direct=False)
-    fill_fields(pg); gen(pg); confirm_all(pg); pg.wait_for_timeout(800)
+    fill_fields(pg); gen(pg); review_and_finish(pg); pg.wait_for_timeout(800)
     ck('J cancelar o Salvar como: nada baixado e nenhuma janela', not pg.downloads and title(pg) == '' and len(picks(pg)) == 1, (pg.downloads, title(pg), picks(pg)))
     pg.close()
 
@@ -267,7 +274,7 @@ with sync_playwright() as p:
     pg = fresh(b, {'dirName': 'rascunho', 'noPicker': True})
     ck('K (preparo) showSaveFilePicker ausente', pg.evaluate("typeof window.showSaveFilePicker") == 'undefined')
     choose_folder(pg, direct=False)
-    fill_fields(pg); gen(pg); confirm_all(pg); pg.wait_for_timeout(800)
+    fill_fields(pg); gen(pg); review_and_finish(pg); pg.wait_for_timeout(800)
     ck('K sem Salvar como: janela do nome', pg.query_selector('#genName') is not None, title(pg))
     if pg.query_selector('#genName'): pg.click('#genOk'); pg.wait_for_timeout(800)
     ck('K sem Salvar como: grava na pasta escolhida, nada em Downloads', len(files(pg)) == 1 and not pg.downloads, (files(pg), pg.downloads))
@@ -275,7 +282,7 @@ with sync_playwright() as p:
 
     # L) sem Salvar como e sem pasta: janela do nome e download normal (como antes)
     pg = fresh(b, {'noPicker': True})
-    fill_fields(pg); gen(pg); confirm_all(pg); pg.wait_for_timeout(800)
+    fill_fields(pg); gen(pg); review_and_finish(pg); pg.wait_for_timeout(800)
     ck('L sem Salvar como e sem pasta: janela do nome', pg.query_selector('#genName') is not None, title(pg))
     if pg.query_selector('#genName'):
         with pg.expect_download() as d: pg.click('#genOk')
@@ -285,7 +292,7 @@ with sync_playwright() as p:
     # M) ativação estrita simulada + queryPermission lenta: continua dentro do clique
     pg = fresh(b, {'dirName': 'rascunho', 'strict': True, 'slowQ': True})
     choose_folder(pg, direct=False)
-    fill_fields(pg); gen(pg); confirm_all(pg); pg.wait_for_timeout(800)
+    fill_fields(pg); gen(pg); review_and_finish(pg); pg.wait_for_timeout(800)
     pk = picks(pg)
     ck('M ativação estrita: Salvar como com startIn chamado com ativação e dentro do clique', len(pk) == 1 and pk[0]['startIn'] == 'rascunho' and pk[0]['act'] is True and pk[0]['sync'] is True, pk)
     pg.close()
