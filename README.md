@@ -138,6 +138,7 @@ do `LEIA-ME-frases.txt` e os bancos dos testes são genéricos.
 | `test/t34u_test.py` | t34u: a calculadora preenche a linha crítica da IG pelo peso fetal e a marca crítica permanece. |
 | `test/t35u_test.py` | t35u: inserir frase abaixo de um parágrafo não apaga o campo de preenchimento (vazio ou já preenchido). |
 | `test/t37u_test.py` | t37u: revisão de críticas com contorno e desclicar; janela aberta depois do último item; peso prostático calculado no laudo (mm/cm). |
+| `test/t39u_test.py` | t39u: rodapé da revisão de críticas acompanha os campos vazios ao Remover ou desclicar Remover. |
 
 ### Só no pendrive (nunca no GitHub público)
 | Nome | Para que serve |

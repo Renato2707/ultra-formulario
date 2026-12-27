@@ -264,6 +264,19 @@ UFUI.part('ui-output', function (UI, R) {
       ]);
       return;
     }
+    /* t39u: o rodapé acompanha a contagem atual de campos vazios (Remover pode zerar ou devolver o campo) */
+    function emptyWarnCount() {
+      return S.settings.warnFields ? checkFields().length : 0;
+    }
+    function footInner(nu, pendN) {
+      var dis = pendN > 0 ? ' disabled title="Disponível quando não houver linhas críticas pendentes"' : '';
+      if (nu) {
+        return (pendN ? '' : 'Linhas críticas revisadas. ') + nu + ' campo(s) vazio(s). ' +
+          '<button type="button" class="btn btn-primary" data-a="fill">Voltar e preencher</button>' +
+          '<button type="button" class="btn btn-anyway" data-a="anyway"' + dis + '>' + verb + ' assim mesmo</button>';
+      }
+      return '<button type="button" class="btn btn-primary" data-a="go"' + dis + '>' + verb + '</button>';
+    }
     html = '<p>Antes de liberar o laudo, revise cada linha marcada. Esta etapa não pode ser pulada.</p>';
     for (i = 0; i < items.length; i++) {
       var instr = hasCls(items[i][0], 'crit-instr'), tl = [], q;
@@ -274,12 +287,7 @@ UFUI.part('ui-output', function (UI, R) {
         '<button type="button" class="btn" data-a="edit">Editar</button>' +
         '<button type="button" class="btn btn-danger" data-a="rm">Remover</button></div>';
     }
-    if (unf.length) {
-      html += '<div class="chk-fields">' + nf + ' <button type="button" class="btn btn-primary" data-a="fill">Voltar e preencher</button>' +
-        '<button type="button" class="btn btn-anyway" data-a="anyway" disabled title="Disponível quando não houver linhas críticas pendentes">' + verb + ' assim mesmo</button></div>';
-    } else {
-      html += '<div class="chk-fields"><button type="button" class="btn btn-primary" data-a="go" disabled title="Disponível quando não houver linhas críticas pendentes">' + verb + '</button></div>';
-    }
+    html += '<div class="chk-fields">' + footInner(unf.length, left) + '</div>';
     modal('Linhas críticas — revisão obrigatória', html, [{ label: 'Cancelar' }]);
     /* t37u: Confirmar/Remover ficam ativos; o botão clicado ganha contorno e o mesmo clique desfaz */
     var rev = [];
@@ -315,26 +323,17 @@ UFUI.part('ui-output', function (UI, R) {
       rev[ix].saved = null;
     }
     function syncFoot() {
-      var any = qsa($('modalBody'), '[data-a=anyway]')[0], go = qsa($('modalBody'), '[data-a=go]')[0], cf, nu;
+      var cf = qsa($('modalBody'), '.chk-fields')[0], nu, any, go;
       left = pendingLeft();
-      if (left > 0) {
-        if (any) {
-          any.disabled = true;
-          any.setAttribute('title', 'Disponível quando não houver linhas críticas pendentes');
-          cf = qsa($('modalBody'), '.chk-fields')[0];
-          if (cf && cf.firstChild && cf.firstChild.nodeType === 3) { cf.firstChild.nodeValue = unf.length + ' campo(s) vazio(s). '; }
-        }
-        if (go) { go.disabled = true; go.setAttribute('title', 'Disponível quando não houver linhas críticas pendentes'); }
-        return;
-      }
+      if (!cf) { return; }
+      nu = emptyWarnCount();
+      cf.innerHTML = footInner(nu, left);
       /* t37u: a janela fica aberta depois do último item, para ainda dar para desclicar */
-      if (any) {
-        nu = checkFields().length;
-        any.disabled = false; any.removeAttribute('title');
-        cf = qsa($('modalBody'), '.chk-fields')[0]; if (cf && cf.firstChild && cf.firstChild.nodeType === 3) { cf.firstChild.nodeValue = 'Linhas críticas revisadas. ' + nu + ' campo(s) vazio(s). '; }
-        any.focus();
-      }
-      if (go) { go.disabled = false; go.removeAttribute('title'); go.focus(); }
+      if (left > 0) { return; }
+      any = qsa(cf, '[data-a=anyway]')[0];
+      go = qsa(cf, '[data-a=go]')[0];
+      if (any) { any.focus(); }
+      else if (go) { go.focus(); }
     }
     on($('modalBody'), 'click', function (e) {
       var b = closest(e.target, function (n) { return n.nodeName === 'BUTTON' && n.getAttribute('data-a'); }, $('modalBody'));
@@ -344,7 +343,7 @@ UFUI.part('ui-output', function (UI, R) {
       if (a === 'anyway' || a === 'go') { finish(); return; }
       var box = closest(b, function (n) { return hasCls(n, 'chk-item'); }), ix = parseInt(box.getAttribute('data-i'), 10), grp = items[ix], st = rev[ix].st;
       if (a === 'edit') {
-        if (st === 'rm') { undoRemove(ix); rev[ix].st = ''; box.removeAttribute('data-st'); setOn(box, ''); }
+        if (st === 'rm') { undoRemove(ix); rev[ix].st = ''; box.removeAttribute('data-st'); setOn(box, ''); syncFoot(); }
         closeModal(); gotoLine(grp[0]); return;
       }
       if (a === 'ok') {

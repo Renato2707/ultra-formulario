@@ -11,6 +11,14 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t39u] t39u: rodapé da revisão de críticas acompanha os campos vazios — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+- **Queixa** (Edge, `t39u`): na janela "Linhas críticas — revisão obrigatória", com campo vazio só numa linha crítica, clicar **Remover** zerava os campos vazios, mas o rodapé continuava com `0 campo(s) vazio(s).`, **Voltar e preencher** e **Copiar/Gerar/Imprimir assim mesmo**.
+- **Causa** (`js/ui-output.js`): os botões do rodapé eram montados uma vez, ao abrir a janela. O `syncFoot` só ligava/desligava o botão já existente e, com pendência, reescrevia a contagem antiga. Quando a contagem passava de `> 0` para `0` (ou voltava ao desclicar **Remover**), o rodapé não trocava de modo.
+- **Mudança**: a cada Confirmar, Remover, desclicar ou Editar (se a linha removida volta antes de fechar), o rodapé é remontado com a contagem atual. Sem campo vazio, ou com "Avisar quando houver campos não preenchidos" desligado: some o aviso e **Voltar e preencher**; aparece **Copiar**, **Gerar** ou **Imprimir**, desativado enquanto houver crítica pendente. Com campo vazio e o aviso ligado: `<N> campo(s) vazio(s).` (e `Linhas críticas revisadas. ` quando não há pendência), **Voltar e preencher** e `<Ação> assim mesmo`. Se ainda restar campo vazio fora da linha removida, a contagem cai e o aviso permanece. O t37u segue igual: contorno, desclicar, janela aberta depois do último item, Cancelar e × sem executar a ação.
+- **Testes**: `test/t39u_test.py` (banco genérico): Remover zera campos e troca o rodapé; desclicar devolve o aviso; Copiar/Gerar/Imprimir explícitos; duas críticas; Confirmar/desclicar Confirmar; campo vazio fora da linha removida; aviso desligado; Cancelar, × e Editar.
+- **Suíte**: `t39u_test.py` 42/42; `t37u_test.py` 75/75; `t32u_test.py` 48/48; `d3_test.py` 36/36; ES5 (`c7_test.py` 136/136, `c9_test.py` 60/60).
+
 ## [etapa-t37u] t37u: revisão de críticas com contorno e desclicar; peso prostático calculado no laudo — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 - **Queixa 1**: na janela "Linhas críticas — revisão obrigatória", depois de Confirmar ou Remover, o botão não mostrava o clique e não dava para desfazer na hora.
