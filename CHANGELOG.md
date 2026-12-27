@@ -11,6 +11,14 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t41u] t41u: colar "escolher" usa só a lista do exame aberto — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+- **Queixa**: colar uma linha que é só `escolher` (sozinha ou no meio de um bloco) podia montar o campo de lista de **outro** exame. Linhas com o mesmo texto fixo e opções diferentes (ex.: abertura com listas distintas em dois exames) ficavam com a primeira do banco, não com o exame aberto.
+- **Causa** (`js/ui-import.js`): o `lit` da linha era calculado com `\?\+?\[[^\]]*\]`, que corta no primeiro `]` e deixa letras de `?[ ]` aninhados; essa linha só de lista ia para o início da busca. `rgTry` aceitava `escolher` em qualquer `rgSelOnly` e, no empate, ficava com o primeiro padrão.
+- **Mudança**: o `lit` remove `?[…]` / `?+[…]` de dentro para fora e só então conta as letras fixas. Cada padrão guarda os exames de origem e se é só lista (`TODOS` vale para qualquer exame). `escolher` (com ou sem `. : ; ,` no fim) só vira campo se o exame aberto tiver **exatamente uma** linha só de lista compatível; senão fica texto comum. `___`, `*` e `__,_` sozinhos continuam texto comum. A junção de linhas quebradas não começa nem inclui essas linhas. Em `rgTry`, os padrões do exame aberto (e de `TODOS`) são testados antes dos demais.
+- **Testes**: `test/t41u_test.py` (banco genérico): Exame A com uma lista e Exame B (antes no banco) com lista aninhada; `escolher` / bloco / `escolher.`; exame sem lista; exame com duas listas; `___` / `*` / `__,_`; opção já escolhida; mesmo texto fixo com listas diferentes; Ctrl+Z.
+- **Suíte**: `t41u_test.py` 20/20; `t40u_test.py` 44/44; `colar_test.py` 54/54; `colar2_test.py` 17/17; `colar3_test.py` 22/22.
+
 ## [etapa-t40u] t40u: colar de volta uma linha do banco reconhece campos, cálculo e marca crítica — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 - **Queixa** (Edge, `t40u`): no modelo obstétrico de 2º/3º trimestre, remover a linha crítica da IG pelo peso fetal e colá-la de volta (uma linha só) deixava o texto puro: os `___` não viravam campo, a calculadora **IG pelo PFE** não preenchia (ponto cinza) e a linha saía da revisão obrigatória (sumiam **Confirmar** / **Remover**).
