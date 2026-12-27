@@ -11,6 +11,14 @@ O banco de frases **nunca** faz parte do repositório.
 >
 > Descrições de B15–B20 são um resumo a partir dos registros disponíveis.
 
+## [etapa-t40u] t40u: colar de volta uma linha do banco reconhece campos, cálculo e marca crítica — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
+
+- **Queixa** (Edge, `t40u`): no modelo obstétrico de 2º/3º trimestre, remover a linha crítica da IG pelo peso fetal e colá-la de volta (uma linha só) deixava o texto puro: os `___` não viravam campo, a calculadora **IG pelo PFE** não preenchia (ponto cinza) e a linha saía da revisão obrigatória (sumiam **Confirmar** / **Remover**).
+- **Causa** (`js/ui-import.js`): o reconhecimento do texto colado (`recognizeText`) só rodava quando havia quebra de linha (`/\n/`), isto é, 2 ou mais linhas. Uma linha única do banco entrava com `insertText`, sem `<span class="fld">` e sem `crit`.
+- **Mudança**: fora de um campo, qualquer colagem passa pelo reconhecimento, inclusive uma linha só (com ou sem `\n` no fim). Se a linha inteira corresponde a uma linha do banco, voltam os campos e a marca crítica (`crit` / `crit-instr`); `___`, `__,_`, `escolher` e `texto` viram campo **vazio** (sem `f-ok` e sem `data-paste`), para as calculadoras preencherem na hora. Texto comum (uma palavra, um trecho) continua texto puro. Colar dentro de um campo continua no campo. Depois da colagem reconhecida, as calculadoras (biometria, volume, Doppler, TI-RADS) rodam no mesmo passo; Desfazer continua um passo só (`t30u`). A marca crítica da IG pelo PFE permanece depois do cálculo (`t34u`). Os botões **Confirmar** / **Editar** / **Remover** da revisão seguem o `critState` de sempre: com a marca de volta, a linha reaparece.
+- **Testes**: `test/t40u_test.py` (banco genérico): colar 1 linha crítica com `___` e PFE já preenchido; remover no editor ou na revisão e colar de volta (sem `\n` e com `\n`); linha preenchida; `__,_` vazio; palavra comum; colar no meio de outra linha sem parti-la; colar dentro de campo; Ctrl+Z / botão Desfazer; revisão com Confirmar / Editar / Remover, inclusive Remover + desclicar e Editar.
+- **Suíte**: `t40u_test.py` 44/44; `t39u_test.py` 42/42; `t37u_test.py` 75/75; `t34u_test.py` 24/24; `c6e_test.py` 45/45; `c6p_test.py` 55/55; `c7_test.py` 136/136; `c9_test.py` 60/60; `colar_test.py` 54/54; `colar2_test.py` 17/17; `colar3_test.py` 22/22; `lote_test.py` 52/52; `c6o_test.py` 43/43; `c6b_test.py` 61/61; `t30u_test.py` 43/43.
+
 ## [etapa-t39u] t39u: rodapé da revisão de críticas acompanha os campos vazios — testado só em Chromium automatizado, **ainda não testado pelo usuário no Edge**
 
 - **Queixa** (Edge, `t39u`): na janela "Linhas críticas — revisão obrigatória", com campo vazio só numa linha crítica, clicar **Remover** zerava os campos vazios, mas o rodapé continuava com `0 campo(s) vazio(s).`, **Voltar e preencher** e **Copiar/Gerar/Imprimir assim mesmo**.

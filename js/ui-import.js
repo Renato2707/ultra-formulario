@@ -377,25 +377,39 @@ UFUI.part('ui-import', function (UI, R) {
       if (t === null || t === undefined) { return; }
       e.preventDefault();
       var pw = window.getSelection().rangeCount ? wholeField(window.getSelection().getRangeAt(0)) : null; if (pw && !pw.one) { fieldInner(pw.f); }
-      /* C6e: a pasted report (2+ lines, outside a field) whose lines match the bank comes back with its fields */
-      var rg = !pw && /\n/.test(t) ? recognizeText(t) : null;
-      if (rg && UI.histGroup && !rg.grouped) {   /* t30u: colagem reconhecida = um passo de Desfazer */
-        rg.grouped = true; UI.histGroup(function () {
-          var ub = edHtml(), ubt = edText(); saveRange();
-          insertBlock(rg.html);
-          if (window.UFTirads && UFTirads.runTxt) { UFTirads.runTxt(); }
-          S.insStack.push({ before: ub, beforeText: ubt, after: edHtml(), afterText: edText() }); S.insRedo = [];
-          afterChange(true);
-        });
-        return;
+      /* t40u: caret or selection inside a field: paste stays in the field (wholeField alone misses a caret in a field with 2+ chars) */
+      var inFld = !!pw, selP = window.getSelection(), rp, np, kp;
+      if (!inFld && selP && selP.rangeCount) {
+        rp = selP.getRangeAt(0);
+        for (kp = 0; kp < 2 && !inFld; kp++) {
+          np = kp ? rp.endContainer : rp.startContainer;
+          if (np && np.nodeType === 3) { np = np.parentNode; }
+          while (np && np !== editor) {
+            if (np.nodeType === 1 && np.className && (' ' + String(np.className) + ' ').indexOf(' fld ') >= 0) { inFld = true; break; }
+            np = np.parentNode;
+          }
+        }
       }
-      if (rg) {
+      /* C6e/t40u: pasted bank lines (a whole report, or a single line with or without a trailing newline), outside a field,
+         come back with their fields and the critical mark. Common text that is not a bank line stays plain (recognizeText = null).
+         Empty placeholders (___ / __,_ / escolher) become empty chips, so the calculators can fill them at once. */
+      var normT = String(t).replace(/\r\n?/g, '\n'), body = normT.replace(/\n+$/, ''), rec = body.indexOf('\n') < 0 ? body : t;
+      var rg = !inFld ? recognizeText(rec) : null;
+      function pasteRecognized() {
         var ub = edHtml(), ubt = edText(); saveRange();
         insertBlock(rg.html);
         if (window.UFTirads && UFTirads.runTxt) { UFTirads.runTxt(); }
+        if (window.UFCalcBio && UFCalcBio.run) { UFCalcBio.run(); }
+        if (window.UFCalcVol && UFCalcVol.run) { UFCalcVol.run(); }
+        if (window.UFCalcDop && UFCalcDop.run) { UFCalcDop.run(); }
         S.insStack.push({ before: ub, beforeText: ubt, after: edHtml(), afterText: edText() }); S.insRedo = [];
-        afterChange(true); return;
+        afterChange(true);
       }
+      if (rg && UI.histGroup && !rg.grouped) {   /* t30u: colagem reconhecida = um passo de Desfazer */
+        rg.grouped = true; UI.histGroup(pasteRecognized);
+        return;
+      }
+      if (rg) { pasteRecognized(); return; }
       if (!exec('insertText', t)) {
         var sel = window.getSelection(); if (!sel.rangeCount) { return; }
         var r = sel.getRangeAt(0); r.deleteContents(); var tn = document.createTextNode(t); r.insertNode(tn);
