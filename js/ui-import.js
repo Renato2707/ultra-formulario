@@ -138,18 +138,72 @@ UFUI.part('ui-import', function (UI, R) {
     rest += l.substring(pos);
     return rest.replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length === 0;
   }
+  /* t41u: nested ?[ ] / ?+[ ] must be stripped from the inside out before counting fixed letters */
+  function rgLitLen(l) {
+    var t = String(l), prev;
+    do {
+      prev = t;
+      t = t.replace(/\?\+?\[[^\[\]]*\]/g, '');
+    } while (t !== prev);
+    return t.replace(/\*/g, '').replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length;
+  }
+  /* t41u: the pasted line is only a generic placeholder (optional trailing . : ; ,) */
+  function rgPhOnly(core) {
+    var t = String(core || '').replace(/^\s+|\s+$/g, '').replace(/[.:;,]+\s*$/, '');
+    return /^(escolher|_+|\*|__,_)$/i.test(t);
+  }
+  function rgAddExam(c, name) {
+    if (!c) { return; }
+    if (!c.exams) { c.exams = {}; }
+    if (name) { c.exams[name] = 1; }
+  }
+  /* open exam, or TODOS (valid for any exam); with no exam open every pattern still counts */
+  function rgPatMine(c) {
+    var ax = S.activeExam;
+    if (!ax) { return true; }
+    if (!c || !c.exams) { return true; }
+    if (c.exams.TODOS) { return true; }
+    return !!c.exams[ax];
+  }
+  function rgEmptyPatHtml(c) {
+    var i, s, out = '';
+    if (!c || !c.seg) { return null; }
+    for (i = 0; i < c.seg.length; i++) {
+      s = c.seg[i];
+      if (s.lit !== undefined) { out += esc(s.lit); }
+      else { out += chipHtml(s.f); }
+    }
+    return out;
+  }
+  /* t41u: "escolher" / "escolher." -> empty chip of the open exam's only compatible selOnly line; never another exam */
+  function rgPhHtml(core) {
+    var t = String(core || '').replace(/^\s+|\s+$/g, ''), body, pats, i, c, found = null, n = 0, seenL = {}, endP, patP, line;
+    body = t.replace(/[.:;,]+\s*$/, '');
+    if (!/^escolher$/i.test(body)) { return null; }   /* ___ / * / __,_ stay plain text */
+    if (!S.activeExam) { return null; }
+    pats = RG.pats; endP = /[.:;,]+$/.exec(t); endP = endP ? endP[0].charAt(0) : '';
+    for (i = 0; i < pats.length; i++) {
+      c = pats[i]; line = c.line || '';
+      if (!c.selOnly || !rgPatMine(c) || seenL[line]) { continue; }
+      patP = /[.:;,]+$/.exec(line); patP = patP ? patP[0].charAt(0) : '';
+      if (endP && patP && endP !== patP) { continue; }   /* trailing punctuation must be compatible */
+      seenL[line] = 1; n++; found = c;
+    }
+    if (n !== 1 || !found) { return null; }
+    return rgEmptyPatHtml(found);
+  }
   /* what stays in front of a recognized line as pasted: a bullet (with its indentation); plain spaces/tabs alone are dropped,
      so a line that starts with a field ("Normoidramnia:") never gets a leading space */
   function rgPre(b) { return /\S/.test(b[0]) ? b[0] : ''; }
   function rgPats() {
     if (!S.bank) { return []; }
     if (RG.bank === S.bank) { return RG.pats; }
-    var bodies = [], i, j, k, ex, ls, l, c, lit, it;
+    var bodies = [], bodyEx = [], i, j, k, ex, ls, l, c, lit, it;
     RG.crit = []; RG.critSeen = {}; RG.critExact = {}; RG.anyExact = {}; RG.plainExact = {};
     for (i = 0; i < S.bank.exams.length; i++) {
       ex = S.bank.exams[i];
-      for (j = 0; j < ex.templates.length; j++) { bodies.push(ex.templates[j].body); rgCritAdd(ex.templates[j].body, ex.templates[j].critical); }
-      for (j = 0; j < (ex.sections || []).length; j++) { for (k = 0; k < ex.sections[j].phrases.length; k++) { it = ex.sections[j].phrases[k]; bodies.push(it.body); rgCritAdd(it.body, it.critical); } }
+      for (j = 0; j < ex.templates.length; j++) { bodies.push(ex.templates[j].body); bodyEx.push(ex.name); rgCritAdd(ex.templates[j].body, ex.templates[j].critical); }
+      for (j = 0; j < (ex.sections || []).length; j++) { for (k = 0; k < ex.sections[j].phrases.length; k++) { it = ex.sections[j].phrases[k]; bodies.push(it.body); bodyEx.push(ex.name); rgCritAdd(it.body, it.critical); } }
     }
     for (l in RG.anyExact) { if (RG.anyExact.hasOwnProperty(l) && !RG.critExact[l]) { RG.plainExact[l] = 1; } }
     /* a text that is critical somewhere and plain elsewhere counts as plain only when written exactly like the plain line */
@@ -159,13 +213,14 @@ UFUI.part('ui-import', function (UI, R) {
       ls = String(bodies[i] || '').split('\n');
       for (j = 0; j < ls.length; j++) {
         l = ls[j].replace(/\r$/, '').replace(RG_BUL, '').replace(/^\s+|\s+$/g, '');
-        if (!l || seen[l] || l.indexOf('?[') < 0 && l.indexOf('?+[') < 0 && l.indexOf('*') < 0) { continue; }
-        lit = l.replace(/\?\+?\[[^\]]*\]|\*/g, '').replace(/[^A-Za-z\u00c0-\u00ff]/g, '');
-        if (lit.length < 4 && !rgSelOnly(l)) { continue; }   /* too little fixed text to be sure */
-        try { c = rgCompile(l, true, 0); if (!c.seg.length) { continue; } c.re = new RegExp('^' + c.src + '$', 'i'); c.lit = lit.length; } catch (e) { continue; }
-        seen[l] = 1; RG.pats.push(c);
+        if (!l || (l.indexOf('?[') < 0 && l.indexOf('?+[') < 0 && l.indexOf('*') < 0)) { continue; }
+        if (seen[l]) { rgAddExam(seen[l], bodyEx[i]); if (seen[l].looseC) { rgAddExam(seen[l].looseC, bodyEx[i]); } continue; }
+        lit = rgLitLen(l);
+        if (lit < 4 && !rgSelOnly(l)) { continue; }   /* too little fixed text to be sure */
+        try { c = rgCompile(l, true, 0); if (!c.seg.length) { continue; } c.re = new RegExp('^' + c.src + '$', 'i'); c.lit = lit; c.line = l; c.selOnly = rgSelOnly(l); c.exams = {}; rgAddExam(c, bodyEx[i]); } catch (e) { continue; }
+        seen[l] = c; RG.pats.push(c);
         /* C6p: tolerant copy (any text where a field is, unit missing/repeated), tried only when no exact line matches */
-        if (lit.length >= 8) { try { var c2 = rgCompile(l, true, 0, true); c2.re = new RegExp('^' + c2.src + '$', 'i'); c2.isLoose = 1; c2.lit = 0; for (k = 0; k < c2.seg.length; k++) { if (c2.seg[k].lit !== undefined) { c2.lit += c2.seg[k].lit.replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length; } } if (c2.lit >= 8) { RG.loose.push(c2); } } catch (e2) { /* skip */ } }
+        if (lit >= 8) { try { var c2 = rgCompile(l, true, 0, true); c2.re = new RegExp('^' + c2.src + '$', 'i'); c2.isLoose = 1; c2.lit = 0; for (k = 0; k < c2.seg.length; k++) { if (c2.seg[k].lit !== undefined) { c2.lit += c2.seg[k].lit.replace(/[^A-Za-z\u00c0-\u00ff]/g, '').length; } } if (c2.lit >= 8) { c2.line = l; c2.selOnly = c.selOnly; c2.exams = {}; rgAddExam(c2, bodyEx[i]); c.looseC = c2; RG.loose.push(c2); } } catch (e2) { /* skip */ } }
       }
     }
     RG.pats.sort(function (a, b) { return b.lit - a.lit; });
@@ -300,14 +355,32 @@ UFUI.part('ui-import', function (UI, R) {
     if (n && n.length === 1 && !k) { return rgFieldHtml(f, n[0]); }
     return /[A-Za-z\u00c0-\u00ff]/.test(k) ? esc(v) : chipHtml(f);   /* words are never thrown away */
   }
-  /* one pasted line (already without decorations) against the bank's patterns: exact first, then the tolerant copies */
-  function rgTry(core) {
-    var pats = RG.pats, j, m = null, pz = pats;
-    if (core.length <= 3) { return null; }
-    for (j = 0; j < pats.length; j++) { m = pats[j].re.exec(core); if (m) { return { c: pats[j], m: m }; } }
-    pz = RG.loose;
-    for (j = 0; j < pz.length; j++) { try { m = pz[j].re.exec(core); } catch (e) { m = null; } if (m) { return { c: pz[j], m: m }; } }
+  /* try one list: skip a selOnly of another exam when the pasted line is only a placeholder */
+  function rgTryList(list, core, loose) {
+    var j, m = null, c, ph = rgPhOnly(core);
+    for (j = 0; j < list.length; j++) {
+      c = list[j];
+      if (ph && c.selOnly && !rgPatMine(c)) { continue; }
+      if (loose) { try { m = c.re.exec(core); } catch (e) { m = null; } }
+      else { m = c.re.exec(core); }
+      if (m) { return { c: c, m: m }; }
+    }
     return null;
+  }
+  /* one pasted line (already without decorations) against the bank's patterns: exact first, then the tolerant copies.
+     t41u: patterns of the open exam (and TODOS) first, then the other exams; each group keeps lit descending. */
+  function rgTry(core) {
+    var pats = RG.pats, j, mine, rest, hit;
+    if (core.length <= 3) { return null; }
+    if (rgPhOnly(core)) { return null; }   /* placeholders are handled in recognizeText, never as another exam's selOnly */
+    mine = []; rest = [];
+    for (j = 0; j < pats.length; j++) { if (rgPatMine(pats[j])) { mine.push(pats[j]); } else { rest.push(pats[j]); } }
+    hit = rgTryList(mine, core, false); if (hit) { return hit; }
+    hit = rgTryList(rest, core, false); if (hit) { return hit; }
+    pats = RG.loose; mine = []; rest = [];
+    for (j = 0; j < pats.length; j++) { if (rgPatMine(pats[j])) { mine.push(pats[j]); } else { rest.push(pats[j]); } }
+    hit = rgTryList(mine, core, true); if (hit) { return hit; }
+    return rgTryList(rest, core, true);
   }
   /* a pattern found INSIDE a longer pasted line (the pasted layout joined two bank lines): the text before and after stays as it is */
   function rgSpan(line, depth) {
@@ -332,13 +405,17 @@ UFUI.part('ui-import', function (UI, R) {
     if ((!pats.length && !RG.crit.length) || ls.length < 1) { return null; }
     for (i = 0; i < ls.length; i++) {   /* pass 1: every line on its own */
       l = ls[i]; b = RG_IND.exec(l); core = l.substring(b[0].length).replace(/\s+$/, ''); dc = rgDeco(core);
-      r = rgTry(dc.t); h = r ? rgHtml(r.c, r.m, dc.d, null, '') : null;
-      if (h === null && dc.d.length) { dc = { t: core, d: [] }; r = rgTry(core); h = r ? rgHtml(r.c, r.m, null, null, '') : null; }   /* the bank line itself has "(p5)" etc. */
+      if (rgPhOnly(dc.t) || rgPhOnly(core)) {   /* t41u: "escolher" uses only the open exam's unique selOnly; ___ / * / __,_ stay text */
+        h = rgPhHtml(dc.t); if (h === null) { h = rgPhHtml(core); }
+      } else {
+        r = rgTry(dc.t); h = r ? rgHtml(r.c, r.m, dc.d, null, '') : null;
+        if (h === null && dc.d.length) { dc = { t: core, d: [] }; r = rgTry(core); h = r ? rgHtml(r.c, r.m, null, null, '') : null; }   /* the bank line itself has "(p5)" etc. */
+      }
       one.push({ b: b, core: core, dc: dc, h: h, ck: rgIsCrit(l), tail: /\s+$/.exec(l) && core ? /\s+$/.exec(l)[0] : '' });
     }
     for (i = 0; i < ls.length; i++) {
       l = ls[i]; o1 = one[i]; op = o1.ck ? '<div class="crit">' : '<div>';
-      if (o1.h === null && o1.core.length > 3 && !o1.ck) {
+      if (o1.h === null && o1.core.length > 3 && !o1.ck && !rgPhOnly(o1.core) && !rgPhOnly(o1.dc.t)) {
         /* pass 2: the pasted layout split one bank line over 2-3 lines: try them joined */
         used = 0;
         for (k = 1; k <= 2 && !used && i + k < ls.length; k++) {
@@ -346,7 +423,7 @@ UFUI.part('ui-import', function (UI, R) {
           brks = []; brks.pre = []; jt = o1.dc.t; okp = true;
           for (j = 1; j <= k; j++) {
             nx = one[i + j];
-            if (nx.h !== null || !nx.core || nx.ck) { okp = false; break; }
+            if (nx.h !== null || !nx.core || nx.ck || rgPhOnly(nx.core) || rgPhOnly(nx.dc.t)) { okp = false; break; }
             brks.push(jt.length); brks.pre.push(rgPre(nx.b)); jt += ' ';
             for (q = 0; q < nx.dc.d.length; q++) { ds.push({ off: jt.length + nx.dc.d[q].off, txt: nx.dc.d[q].txt, cls: nx.dc.d[q].cls }); }
             jt += nx.dc.t;
